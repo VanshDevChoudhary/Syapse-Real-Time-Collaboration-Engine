@@ -1,0 +1,40 @@
+# Go
+/synapse
+/seed
+*.exe
+*.test
+*.out
+vendor/
+
+# Environment
+.env
+.env.local
+
+# Node / SvelteKit
+src/node_modules/
+src/.svelte-kit/
+src/build/
+src/.env
+src/.env.*
+!src/.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes
+scylla-data/
+
+# Build artifacts
+dist/
+tmp/
+
+# Project docs (not shipped)
+CLAUDE.md
