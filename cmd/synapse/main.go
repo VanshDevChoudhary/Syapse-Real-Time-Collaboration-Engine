@@ -1,16 +1,18 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-	"context"
 	"time"
 
+	"github.com/shivang-goliyan/synapse/internal/api"
+	"github.com/shivang-goliyan/synapse/internal/auth"
 	"github.com/shivang-goliyan/synapse/internal/config"
+	"github.com/shivang-goliyan/synapse/internal/store"
 )
 
 func main() {
@@ -19,16 +21,33 @@ func main() {
 	logger := setupLogger(cfg.LogLevel, cfg.LogFormat)
 	slog.SetDefault(logger)
 
-	mux := http.NewServeMux()
+	if cfg.JWTSecret == "" {
+		slog.Error("JWT_SECRET is required")
+		os.Exit(1)
+	}
 
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-	})
+	session, err := store.NewSession(cfg.ScyllaHosts, cfg.ScyllaKeyspace)
+	if err != nil {
+		slog.Error("scylladb connection failed", "err", err)
+		os.Exit(1)
+	}
+	defer session.Close()
+	slog.Info("connected to scylladb")
+
+	users := store.NewUserStore(session)
+	tokens := store.NewRefreshTokenStore(session)
+
+	tokenCfg := auth.TokenConfig{
+		Secret:     cfg.JWTSecret,
+		AccessTTL:  cfg.JWTAccessTTL,
+		RefreshTTL: cfg.JWTRefreshTTL,
+	}
+
+	handler := api.NewRouter(users, tokens, tokenCfg, "http://localhost:5173")
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      mux,
+		Handler:      handler,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
