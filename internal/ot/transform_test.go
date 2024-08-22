@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math/rand"
 	"testing"
+
+	"github.com/shivang-goliyan/synapse/internal/crdt"
 )
 
 func mkInsert(id, blockID, afterID, userID string) Operation {
@@ -353,6 +355,84 @@ func TestTransform_TP1Property(t *testing.T) {
 		if pp1.Type == "" || pp2.Type == "" {
 			t.Fatalf("iter %d: transform produced empty type", i)
 		}
+	}
+}
+
+// --- Compose tests ---
+
+func vc(pairs ...interface{}) crdt.VectorClock {
+	c := crdt.NewVectorClock()
+	for i := 0; i < len(pairs); i += 2 {
+		c[pairs[i].(string)] = pairs[i+1].(uint64)
+	}
+	return c
+}
+
+func TestCompose_InsertThenUpdate(t *testing.T) {
+	ins := mkInsert("i1", "b1", "a0", "alice")
+	ins.VectorClock = vc("alice", uint64(1))
+
+	upd := mkUpdate("u1", "b1", "alice", "updated")
+	upd.VectorClock = vc("alice", uint64(2))
+
+	composed, ok := Compose(ins, upd)
+	if !ok {
+		t.Fatal("should compose")
+	}
+	if composed.Type != InsertBlock {
+		t.Error("should remain insert")
+	}
+	if composed.Content.Text != "updated" {
+		t.Error("should have updated content")
+	}
+}
+
+func TestCompose_InsertThenDelete(t *testing.T) {
+	ins := mkInsert("i1", "b1", "a0", "alice")
+	del := mkDelete("d1", "b1", "alice")
+
+	composed, ok := Compose(ins, del)
+	if !ok {
+		t.Fatal("should compose")
+	}
+	if composed.BlockID != "" {
+		t.Error("should be a no-op")
+	}
+}
+
+func TestCompose_UpdateUpdate(t *testing.T) {
+	u1 := mkUpdate("u1", "b1", "alice", "first")
+	u2 := mkUpdate("u2", "b1", "alice", "second")
+
+	composed, ok := Compose(u1, u2)
+	if !ok {
+		t.Fatal("should compose")
+	}
+	if composed.Content.Text != "second" {
+		t.Error("should keep latest")
+	}
+}
+
+func TestCompose_DifferentUsers(t *testing.T) {
+	u1 := mkUpdate("u1", "b1", "alice", "a")
+	u2 := mkUpdate("u2", "b1", "bob", "b")
+
+	_, ok := Compose(u1, u2)
+	if ok {
+		t.Error("different users should not compose")
+	}
+}
+
+func TestCompose_MoveThenMove(t *testing.T) {
+	m1 := mkMove("m1", "b1", "alice", 3)
+	m2 := mkMove("m2", "b1", "alice", 7)
+
+	composed, ok := Compose(m1, m2)
+	if !ok {
+		t.Fatal("should compose")
+	}
+	if composed.NewPosition != 7 {
+		t.Error("should keep final position")
 	}
 }
 
