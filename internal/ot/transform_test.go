@@ -436,6 +436,144 @@ func TestCompose_MoveThenMove(t *testing.T) {
 	}
 }
 
+// --- Engine integration test ---
+
+type memStore struct {
+	versions map[string]int
+	ops      map[string][]Operation
+}
+
+func newMemStore() *memStore {
+	return &memStore{
+		versions: make(map[string]int),
+		ops:      make(map[string][]Operation),
+	}
+}
+
+func (m *memStore) GetVersion(docID string) (int, error) {
+	return m.versions[docID], nil
+}
+
+func (m *memStore) GetOperationsSince(docID string, version int) ([]Operation, error) {
+	all := m.ops[docID]
+	var result []Operation
+	for _, op := range all {
+		if op.ServerVersion > version {
+			result = append(result, op)
+		}
+	}
+	return result, nil
+}
+
+func (m *memStore) AppendOperation(docID string, op Operation) error {
+	m.ops[docID] = append(m.ops[docID], op)
+	return nil
+}
+
+func (m *memStore) SetVersion(docID string, version int) error {
+	m.versions[docID] = version
+	return nil
+}
+
+func TestEngine_BasicApply(t *testing.T) {
+	store := newMemStore()
+	eng := NewEngine(store)
+
+	op := mkInsert("i1", "b1", "", "alice")
+	op.ServerVersion = 0
+	op.VectorClock = vc("alice", uint64(1))
+
+	result, err := eng.ApplyOperation("doc1", op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.NewVersion != 1 {
+		t.Errorf("version: got %d want 1", result.NewVersion)
+	}
+	if len(result.Conflicts) != 0 {
+		t.Error("no conflicts expected")
+	}
+}
+
+func TestEngine_ConflictDetection(t *testing.T) {
+	store := newMemStore()
+	eng := NewEngine(store)
+
+	// Alice updates block b1 at version 0
+	opA := mkUpdate("u1", "b1", "alice", "alice version")
+	opA.ServerVersion = 0
+	opA.VectorClock = vc("alice", uint64(1))
+
+	_, err := eng.ApplyOperation("doc1", opA)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Bob also updates b1, based on version 0 (concurrent)
+	opB := mkUpdate("u2", "b1", "bob", "bob version")
+	opB.ServerVersion = 0
+	opB.VectorClock = vc("bob", uint64(1))
+
+	result, err := eng.ApplyOperation("doc1", opB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Conflicts) == 0 {
+		t.Error("should detect conflict")
+	}
+	if result.NewVersion != 2 {
+		t.Errorf("version: got %d want 2", result.NewVersion)
+	}
+}
+
+// Offline merge: user A makes ops offline while B edits online
+func TestEngine_OfflineMerge(t *testing.T) {
+	store := newMemStore()
+	eng := NewEngine(store)
+
+	// Both start at version 0. Bob inserts two blocks online.
+	bobOp1 := mkInsert("b_i1", "block_b1", "", "bob")
+	bobOp1.ServerVersion = 0
+	bobOp1.VectorClock = vc("bob", uint64(1))
+	if _, err := eng.ApplyOperation("doc1", bobOp1); err != nil {
+		t.Fatal(err)
+	}
+
+	bobOp2 := mkUpdate("b_u1", "block_b1", "bob", "bob edited")
+	bobOp2.ServerVersion = 1
+	bobOp2.VectorClock = vc("bob", uint64(2))
+	if _, err := eng.ApplyOperation("doc1", bobOp2); err != nil {
+		t.Fatal(err)
+	}
+
+	// Alice was offline. She made ops based on version 0.
+	aliceOps := []Operation{
+		mkInsert("a_i1", "block_a1", "", "alice"),
+		mkUpdate("a_u1", "block_a1", "alice", "alice typed"),
+		mkDelete("a_d1", "block_a1", "alice"),
+	}
+
+	for i, op := range aliceOps {
+		op.ServerVersion = 0 // all based on pre-offline state
+		op.VectorClock = vc("alice", uint64(i+1))
+		result, err := eng.ApplyOperation("doc1", op)
+		if err != nil {
+			t.Fatalf("alice op %d: %v", i, err)
+		}
+		// Each should get incrementing versions
+		expected := 3 + i
+		if result.NewVersion != expected {
+			t.Errorf("alice op %d: version got %d want %d", i, result.NewVersion, expected)
+		}
+	}
+
+	// Final version should be 5
+	v, _ := store.GetVersion("doc1")
+	if v != 5 {
+		t.Errorf("final version: got %d want 5", v)
+	}
+}
+
 // --- helpers ---
 
 var opTypes = []OpType{InsertBlock, DeleteBlock, UpdateBlock, MoveBlock}
