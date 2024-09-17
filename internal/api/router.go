@@ -6,13 +6,26 @@ import (
 
 	"github.com/shivang-goliyan/synapse/internal/auth"
 	"github.com/shivang-goliyan/synapse/internal/store"
+	"github.com/shivang-goliyan/synapse/internal/ws"
 )
 
 // NewRouter builds the HTTP handler with all routes and global middleware.
-func NewRouter(users *store.UserStore, tokens *store.RefreshTokenStore, tokenCfg auth.TokenConfig, corsOrigin string) http.Handler {
+func NewRouter(
+	users *store.UserStore,
+	tokens *store.RefreshTokenStore,
+	channels *store.ChannelStore,
+	messages *store.MessageStore,
+	hub *ws.Hub,
+	tokenCfg auth.TokenConfig,
+	corsOrigin string,
+) http.Handler {
 	mux := http.NewServeMux()
 
 	authHandler := NewAuthHandler(users, tokens, tokenCfg)
+	channelHandler := NewChannelHandler(channels, messages)
+	authMW := func(h http.HandlerFunc) http.Handler {
+		return AuthMiddleware(tokenCfg, http.HandlerFunc(h))
+	}
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -24,8 +37,8 @@ func NewRouter(users *store.UserStore, tokens *store.RefreshTokenStore, tokenCfg
 	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
 	mux.HandleFunc("POST /api/v1/auth/refresh", authHandler.Refresh)
 
-	// Protected: current user profile
-	mux.Handle("GET /api/v1/me", AuthMiddleware(tokenCfg, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	// Protected: current user
+	mux.Handle("GET /api/v1/me", authMW(func(w http.ResponseWriter, r *http.Request) {
 		claims := UserFromContext(r.Context())
 		if claims == nil {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not authenticated"})
@@ -37,7 +50,17 @@ func NewRouter(users *store.UserStore, tokens *store.RefreshTokenStore, tokenCfg
 			return
 		}
 		writeJSON(w, http.StatusOK, user)
-	})))
+	}))
+
+	// Channels (protected)
+	mux.Handle("GET /api/v1/channels", authMW(channelHandler.ListChannels))
+	mux.Handle("POST /api/v1/channels", authMW(channelHandler.CreateChannel))
+	mux.Handle("POST /api/v1/channels/{id}/join", authMW(channelHandler.JoinChannel))
+	mux.Handle("GET /api/v1/channels/{id}/messages", authMW(channelHandler.GetMessages))
+	mux.Handle("GET /api/v1/channels/{id}/members", authMW(channelHandler.ListMembers))
+
+	// WebSocket (auth via query param)
+	mux.HandleFunc("GET /ws", HandleWebSocket(hub, tokenCfg))
 
 	var handler http.Handler = mux
 	handler = LoggingMiddleware(handler)
