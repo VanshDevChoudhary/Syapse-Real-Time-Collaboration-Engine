@@ -4,13 +4,29 @@
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { browser } from '$app/environment';
+	import { channels } from '$lib/stores/channels';
+	import { ws } from '$lib/stores/websocket';
+	import ChannelSidebar from '$lib/components/ChannelSidebar.svelte';
 
 	const publicRoutes = ['/login', '/register'];
 
+	$: isPublic = publicRoutes.includes($page.url.pathname);
+	$: isChannelRoute = $page.url.pathname.startsWith('/channels');
+
 	$: {
-		if (browser && !$auth.user && !publicRoutes.includes($page.url.pathname)) {
+		if (browser && !$auth.user && !isPublic) {
 			goto('/login');
 		}
+	}
+
+	$: if (browser && $auth.user) {
+		ws.connect();
+		channels.load();
+	}
+
+	$: if (browser && !$auth.user) {
+		ws.disconnect();
+		channels.reset();
 	}
 </script>
 
@@ -19,5 +35,14 @@
 </svelte:head>
 
 <div class="min-h-screen bg-gray-950 text-gray-100">
-	<slot />
+	{#if $auth.user && isChannelRoute}
+		<div class="flex h-screen">
+			<ChannelSidebar />
+			<main class="flex-1 flex flex-col min-w-0">
+				<slot />
+			</main>
+		</div>
+	{:else}
+		<slot />
+	{/if}
 </div>
