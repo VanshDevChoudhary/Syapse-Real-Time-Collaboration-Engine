@@ -15,6 +15,7 @@ func NewRouter(
 	tokens *store.RefreshTokenStore,
 	channels *store.ChannelStore,
 	messages *store.MessageStore,
+	docs *store.DocumentStore,
 	hub *ws.Hub,
 	tokenCfg auth.TokenConfig,
 	corsOrigin string,
@@ -23,6 +24,7 @@ func NewRouter(
 
 	authHandler := NewAuthHandler(users, tokens, tokenCfg)
 	channelHandler := NewChannelHandler(channels, messages)
+	docHandler := NewDocumentHandler(docs, channels)
 	authMW := func(h http.HandlerFunc) http.Handler {
 		return AuthMiddleware(tokenCfg, http.HandlerFunc(h))
 	}
@@ -58,6 +60,13 @@ func NewRouter(
 	mux.Handle("POST /api/v1/channels/{id}/join", authMW(channelHandler.JoinChannel))
 	mux.Handle("GET /api/v1/channels/{id}/messages", authMW(channelHandler.GetMessages))
 	mux.Handle("GET /api/v1/channels/{id}/members", authMW(channelHandler.ListMembers))
+	mux.Handle("GET /api/v1/channels/{id}/documents", authMW(docHandler.ListDocuments))
+
+	// Documents (protected)
+	mux.Handle("POST /api/v1/documents", authMW(docHandler.CreateDocument))
+	mux.Handle("GET /api/v1/documents/{id}", authMW(docHandler.GetDocument))
+	mux.Handle("GET /api/v1/documents/{id}/operations", authMW(docHandler.GetOperations))
+	mux.Handle("POST /api/v1/documents/{id}/conflicts/{cid}/resolve", authMW(docHandler.ResolveConflict))
 
 	// WebSocket (auth via query param)
 	mux.HandleFunc("GET /ws", HandleWebSocket(hub, tokenCfg))
