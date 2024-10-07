@@ -9,6 +9,13 @@ const (
 	TypeChannelTyping  = "channel:typing"
 	TypeChannelHistory = "channel:history"
 	TypeError          = "error"
+
+	TypeDocumentJoin      = "document:join"
+	TypeDocumentLeave     = "document:leave"
+	TypeDocumentOperation = "document:operation"
+	TypeDocumentState     = "document:state"
+	TypeDocumentAck       = "document:ack"
+	TypeDocumentConflict  = "document:conflict"
 )
 
 // Message is the wire format for all WebSocket communication.
@@ -53,6 +60,38 @@ type HistoryResponse struct {
 
 type ErrorPayload struct {
 	Message string `json:"message"`
+}
+
+type DocumentJoinPayload struct {
+	DocumentID string `json:"document_id"`
+}
+
+type DocumentLeavePayload struct {
+	DocumentID string `json:"document_id"`
+}
+
+type DocumentOpPayload struct {
+	DocumentID string          `json:"document_id"`
+	Op         json.RawMessage `json:"op"`
+}
+
+type DocumentStatePayload struct {
+	DocumentID string          `json:"document_id"`
+	Title      string          `json:"title"`
+	Version    int             `json:"version"`
+	Blocks     json.RawMessage `json:"blocks"`
+	Conflicts  json.RawMessage `json:"conflicts"`
+}
+
+type DocumentAckPayload struct {
+	DocumentID    string `json:"document_id"`
+	OpID          string `json:"op_id"`
+	ServerVersion int    `json:"server_version"`
+}
+
+type DocumentConflictPayload struct {
+	DocumentID string          `json:"document_id"`
+	Conflict   json.RawMessage `json:"conflict"`
 }
 
 // MarshalMessage encodes a typed message for sending over the wire.
