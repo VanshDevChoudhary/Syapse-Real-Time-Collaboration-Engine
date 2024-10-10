@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"log/slog"
 
+	"github.com/shivang-goliyan/synapse/internal/ot"
 	"github.com/shivang-goliyan/synapse/internal/store"
+	"github.com/shivang-goliyan/synapse/pkg/types"
 )
 
 type clientMessage struct {
@@ -22,10 +24,12 @@ type Hub struct {
 	incoming   chan clientMessage
 	channels   *store.ChannelStore
 	messages   *store.MessageStore
+	docs       *store.DocumentStore
+	otEngine   *ot.Engine
 }
 
 // NewHub creates a hub wired to the persistence layer.
-func NewHub(channels *store.ChannelStore, messages *store.MessageStore) *Hub {
+func NewHub(channels *store.ChannelStore, messages *store.MessageStore, docs *store.DocumentStore, otEngine *ot.Engine) *Hub {
 	return &Hub{
 		clients:    make(map[*Client]bool),
 		rooms:      make(map[string]map[*Client]bool),
@@ -34,6 +38,8 @@ func NewHub(channels *store.ChannelStore, messages *store.MessageStore) *Hub {
 		incoming:   make(chan clientMessage, 256),
 		channels:   channels,
 		messages:   messages,
+		docs:       docs,
+		otEngine:   otEngine,
 	}
 }
 
@@ -125,6 +131,12 @@ func (h *Hub) handleMessage(client *Client, data []byte) {
 		h.handleChat(client, msg.Payload)
 	case TypeChannelTyping:
 		h.handleTyping(client, msg.Payload)
+	case TypeDocumentJoin:
+		h.handleDocJoin(client, msg.Payload)
+	case TypeDocumentLeave:
+		h.handleDocLeave(client, msg.Payload)
+	case TypeDocumentOperation:
+		h.handleDocOp(client, msg.Payload)
 	default:
 		h.sendError(client, "unknown message type: "+msg.Type)
 	}
@@ -229,4 +241,124 @@ func (h *Hub) handleTyping(client *Client, raw json.RawMessage) {
 func (h *Hub) sendError(client *Client, message string) {
 	data, _ := MarshalMessage(TypeError, ErrorPayload{Message: message})
 	client.send <- data
+}
+
+func (h *Hub) handleDocJoin(client *Client, raw json.RawMessage) {
+	var p DocumentJoinPayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		h.sendError(client, "invalid document join payload")
+		return
+	}
+
+	ctx := context.Background()
+	doc, err := h.docs.GetDocument(ctx, p.DocumentID)
+	if err != nil {
+		h.sendError(client, "document not found")
+		return
+	}
+
+	roomID := "doc:" + p.DocumentID
+	h.joinRoom(client, roomID)
+
+	blocks, err := h.docs.GetBlocks(ctx, p.DocumentID)
+	if err != nil {
+		slog.Error("failed to load blocks", "doc", p.DocumentID, "err", err)
+		blocks = []types.DocumentBlock{}
+	}
+	if blocks == nil {
+		blocks = []types.DocumentBlock{}
+	}
+
+	conflicts, err := h.docs.GetConflicts(ctx, p.DocumentID)
+	if err != nil {
+		slog.Error("failed to load conflicts", "doc", p.DocumentID, "err", err)
+		conflicts = []types.ConflictMarker{}
+	}
+	if conflicts == nil {
+		conflicts = []types.ConflictMarker{}
+	}
+
+	blocksJSON, _ := json.Marshal(blocks)
+	conflictsJSON, _ := json.Marshal(conflicts)
+
+	resp, _ := MarshalMessage(TypeDocumentState, DocumentStatePayload{
+		DocumentID: p.DocumentID,
+		Title:      doc.Title,
+		Version:    doc.Version,
+		Blocks:     blocksJSON,
+		Conflicts:  conflictsJSON,
+	})
+	client.send <- resp
+}
+
+func (h *Hub) handleDocLeave(client *Client, raw json.RawMessage) {
+	var p DocumentLeavePayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return
+	}
+	h.removeFromRoom(client, "doc:"+p.DocumentID)
+}
+
+func (h *Hub) handleDocOp(client *Client, raw json.RawMessage) {
+	var p DocumentOpPayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		h.sendError(client, "invalid document operation payload")
+		return
+	}
+
+	roomID := "doc:" + p.DocumentID
+	if !client.rooms[roomID] {
+		h.sendError(client, "join document first")
+		return
+	}
+
+	var op ot.Operation
+	if err := json.Unmarshal(p.Op, &op); err != nil {
+		h.sendError(client, "invalid operation format")
+		return
+	}
+	op.UserID = client.userID
+
+	result, err := h.otEngine.ApplyOperation(p.DocumentID, op)
+	if err != nil {
+		slog.Error("OT apply failed", "doc", p.DocumentID, "err", err)
+		h.sendError(client, "operation failed")
+		return
+	}
+
+	ctx := context.Background()
+	if err := h.docs.ApplyBlockOp(ctx, p.DocumentID, result.TransformedOp); err != nil {
+		slog.Error("block apply failed", "doc", p.DocumentID, "err", err)
+	}
+
+	ackData, _ := MarshalMessage(TypeDocumentAck, DocumentAckPayload{
+		DocumentID:    p.DocumentID,
+		OpID:          result.TransformedOp.ID,
+		ServerVersion: result.NewVersion,
+	})
+	client.send <- ackData
+
+	broadcastOp, _ := json.Marshal(result.TransformedOp)
+	broadcastData, _ := MarshalMessage(TypeDocumentOperation, DocumentOpPayload{
+		DocumentID: p.DocumentID,
+		Op:         broadcastOp,
+	})
+	h.broadcastToRoom(roomID, broadcastData, client)
+
+	for _, conflict := range result.Conflicts {
+		cm, err := h.docs.CreateConflictMarker(ctx, p.DocumentID, conflict.BlockID,
+			conflict.OpA.Content.Text, conflict.OpB.Content.Text,
+			conflict.OpA.UserID, conflict.OpB.UserID)
+		if err != nil {
+			slog.Error("create conflict marker failed", "err", err)
+			continue
+		}
+
+		cmJSON, _ := json.Marshal(cm)
+		conflictData, _ := MarshalMessage(TypeDocumentConflict, DocumentConflictPayload{
+			DocumentID: p.DocumentID,
+			Conflict:   cmJSON,
+		})
+		h.broadcastToRoom(roomID, conflictData, nil)
+	}
 }

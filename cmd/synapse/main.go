@@ -12,6 +12,7 @@ import (
 	"github.com/shivang-goliyan/synapse/internal/api"
 	"github.com/shivang-goliyan/synapse/internal/auth"
 	"github.com/shivang-goliyan/synapse/internal/config"
+	"github.com/shivang-goliyan/synapse/internal/ot"
 	"github.com/shivang-goliyan/synapse/internal/store"
 	"github.com/shivang-goliyan/synapse/internal/ws"
 )
@@ -39,6 +40,9 @@ func main() {
 	tokens := store.NewRefreshTokenStore(session)
 	channels := store.NewChannelStore(session)
 	messages := store.NewMessageStore(session)
+	docs := store.NewDocumentStore(session)
+
+	otEngine := ot.NewEngine(docs)
 
 	tokenCfg := auth.TokenConfig{
 		Secret:     cfg.JWTSecret,
@@ -46,10 +50,10 @@ func main() {
 		RefreshTTL: cfg.JWTRefreshTTL,
 	}
 
-	hub := ws.NewHub(channels, messages)
+	hub := ws.NewHub(channels, messages, docs, otEngine)
 	go hub.Run()
 
-	handler := api.NewRouter(users, tokens, channels, messages, hub, tokenCfg, "http://localhost:5173")
+	handler := api.NewRouter(users, tokens, channels, messages, docs, hub, tokenCfg, "http://localhost:5173")
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
