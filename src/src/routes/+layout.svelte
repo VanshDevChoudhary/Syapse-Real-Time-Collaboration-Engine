@@ -12,6 +12,7 @@
 
 	$: isPublic = publicRoutes.includes($page.url.pathname);
 	$: isChannelRoute = $page.url.pathname.startsWith('/channels');
+	$: isDocumentRoute = $page.url.pathname.startsWith('/documents');
 
 	$: {
 		if (browser && !$auth.user && !isPublic) {
@@ -35,7 +36,7 @@
 </svelte:head>
 
 <div class="min-h-screen bg-gray-950 text-gray-100">
-	{#if $auth.user && isChannelRoute}
+	{#if $auth.user && (isChannelRoute || isDocumentRoute)}
 		<div class="flex h-screen">
 			<ChannelSidebar />
 			<main class="flex-1 flex flex-col min-w-0">
