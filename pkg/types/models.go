@@ -84,3 +84,23 @@ type ConflictMarker struct {
 	Resolution string    `json:"resolution,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 }
+
+type CursorPosition struct {
+	BlockID string `json:"block_id"`
+	Offset  int    `json:"offset"`
+}
+
+type SelectionSpan struct {
+	Start CursorPosition `json:"start"`
+	End   CursorPosition `json:"end"`
+}
+
+// PresenceData is the serialized form stored in Redis and sent over the wire.
+type PresenceData struct {
+	UserID    string         `json:"user_id"`
+	Username  string         `json:"username"`
+	Cursor    CursorPosition `json:"cursor"`
+	Selection *SelectionSpan `json:"selection,omitempty"`
+	Typing    bool           `json:"typing"`
+	UpdatedAt int64          `json:"updated_at"`
+}
