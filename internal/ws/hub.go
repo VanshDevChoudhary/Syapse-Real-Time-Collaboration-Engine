@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"time"
 
+	"github.com/shivang-goliyan/synapse/internal/crdt"
 	"github.com/shivang-goliyan/synapse/internal/ot"
 	"github.com/shivang-goliyan/synapse/internal/store"
 	"github.com/shivang-goliyan/synapse/pkg/types"
@@ -26,10 +28,11 @@ type Hub struct {
 	messages   *store.MessageStore
 	docs       *store.DocumentStore
 	otEngine   *ot.Engine
+	redis      *store.RedisStore
 }
 
 // NewHub creates a hub wired to the persistence layer.
-func NewHub(channels *store.ChannelStore, messages *store.MessageStore, docs *store.DocumentStore, otEngine *ot.Engine) *Hub {
+func NewHub(channels *store.ChannelStore, messages *store.MessageStore, docs *store.DocumentStore, otEngine *ot.Engine, redis *store.RedisStore) *Hub {
 	return &Hub{
 		clients:    make(map[*Client]bool),
 		rooms:      make(map[string]map[*Client]bool),
@@ -40,6 +43,7 @@ func NewHub(channels *store.ChannelStore, messages *store.MessageStore, docs *st
 		messages:   messages,
 		docs:       docs,
 		otEngine:   otEngine,
+		redis:      redis,
 	}
 }
 
@@ -54,6 +58,7 @@ func (h *Hub) Run() {
 		case client := <-h.unregister:
 			if _, ok := h.clients[client]; ok {
 				for roomID := range client.rooms {
+					h.clearPresence(client, roomID)
 					h.removeFromRoom(client, roomID)
 				}
 				delete(h.clients, client)
@@ -63,6 +68,34 @@ func (h *Hub) Run() {
 
 		case cm := <-h.incoming:
 			h.handleMessage(cm.client, cm.data)
+		}
+	}
+}
+
+// RunPresenceCleanup sweeps stale presence entries on an interval.
+// Should be called as a goroutine.
+func (h *Hub) RunPresenceCleanup(interval, maxAge time.Duration) {
+	if h.redis == nil {
+		return
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		ctx := context.Background()
+		removed, err := h.redis.SweepStale(ctx, maxAge)
+		if err != nil {
+			slog.Error("presence sweep failed", "err", err)
+			continue
+		}
+		for roomID, userIDs := range removed {
+			for _, uid := range userIDs {
+				data, _ := MarshalMessage(TypePresenceLeave, PresenceLeavePayload{
+					RoomID: roomID,
+					UserID: uid,
+				})
+				h.broadcastToRoom(roomID, data, nil)
+			}
 		}
 	}
 }
@@ -137,6 +170,8 @@ func (h *Hub) handleMessage(client *Client, data []byte) {
 		h.handleDocLeave(client, msg.Payload)
 	case TypeDocumentOperation:
 		h.handleDocOp(client, msg.Payload)
+	case TypePresenceUpdate:
+		h.handlePresenceUpdate(client, msg.Payload)
 	default:
 		h.sendError(client, "unknown message type: "+msg.Type)
 	}
@@ -181,6 +216,8 @@ func (h *Hub) handleJoin(client *Client, raw json.RawMessage) {
 		HasMore:   len(msgs) == 50,
 	})
 	client.send <- resp
+
+	h.initPresence(client, p.ChannelID)
 }
 
 func (h *Hub) handleLeave(client *Client, raw json.RawMessage) {
@@ -188,6 +225,7 @@ func (h *Hub) handleLeave(client *Client, raw json.RawMessage) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return
 	}
+	h.clearPresence(client, p.ChannelID)
 	h.removeFromRoom(client, p.ChannelID)
 }
 
@@ -289,6 +327,8 @@ func (h *Hub) handleDocJoin(client *Client, raw json.RawMessage) {
 		Conflicts:  conflictsJSON,
 	})
 	client.send <- resp
+
+	h.initPresence(client, roomID)
 }
 
 func (h *Hub) handleDocLeave(client *Client, raw json.RawMessage) {
@@ -296,7 +336,9 @@ func (h *Hub) handleDocLeave(client *Client, raw json.RawMessage) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return
 	}
-	h.removeFromRoom(client, "doc:"+p.DocumentID)
+	roomID := "doc:" + p.DocumentID
+	h.clearPresence(client, roomID)
+	h.removeFromRoom(client, roomID)
 }
 
 func (h *Hub) handleDocOp(client *Client, raw json.RawMessage) {
@@ -361,4 +403,145 @@ func (h *Hub) handleDocOp(client *Client, raw json.RawMessage) {
 		})
 		h.broadcastToRoom(roomID, conflictData, nil)
 	}
+}
+
+// --- Presence ---
+
+func (h *Hub) handlePresenceUpdate(client *Client, raw json.RawMessage) {
+	if h.redis == nil {
+		return
+	}
+
+	var p PresenceUpdatePayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return
+	}
+
+	if !client.rooms[p.RoomID] {
+		return
+	}
+
+	ctx := context.Background()
+
+	incoming := types.PresenceData{
+		UserID:    client.userID,
+		Username:  client.username,
+		Cursor:    p.Cursor,
+		Selection: p.Selection,
+		Typing:    p.Typing,
+	}
+
+	// Merge with existing presence via CRDT
+	existing, _ := h.redis.GetPresence(ctx, p.RoomID)
+	for _, e := range existing {
+		if e.UserID == client.userID {
+			incoming = mergePresenceData(e, incoming)
+			break
+		}
+	}
+
+	if err := h.redis.SetPresence(ctx, p.RoomID, incoming); err != nil {
+		slog.Error("set presence failed", "room", p.RoomID, "err", err)
+		return
+	}
+
+	h.broadcastPresenceState(p.RoomID)
+}
+
+func (h *Hub) initPresence(client *Client, roomID string) {
+	if h.redis == nil {
+		return
+	}
+	ctx := context.Background()
+	entry := types.PresenceData{
+		UserID:   client.userID,
+		Username: client.username,
+	}
+	if err := h.redis.SetPresence(ctx, roomID, entry); err != nil {
+		slog.Error("init presence failed", "room", roomID, "err", err)
+	}
+	h.broadcastPresenceState(roomID)
+}
+
+func (h *Hub) clearPresence(client *Client, roomID string) {
+	if h.redis == nil {
+		return
+	}
+	ctx := context.Background()
+	h.redis.RemovePresence(ctx, roomID, client.userID)
+
+	data, _ := MarshalMessage(TypePresenceLeave, PresenceLeavePayload{
+		RoomID: roomID,
+		UserID: client.userID,
+	})
+	h.broadcastToRoom(roomID, data, client)
+}
+
+func (h *Hub) broadcastPresenceState(roomID string) {
+	if h.redis == nil {
+		return
+	}
+	ctx := context.Background()
+	members, err := h.redis.GetPresence(ctx, roomID)
+	if err != nil {
+		slog.Error("get presence failed", "room", roomID, "err", err)
+		return
+	}
+
+	data, _ := MarshalMessage(TypePresenceState, PresenceStatePayload{
+		RoomID:  roomID,
+		Members: members,
+	})
+	h.broadcastToRoom(roomID, data, nil)
+}
+
+func mergePresenceData(existing, incoming types.PresenceData) types.PresenceData {
+	a := toCRDT(existing)
+	b := toCRDT(incoming)
+	b.UpdatedAt = time.Now()
+
+	merged := crdt.MergePresence(a, b)
+
+	result := types.PresenceData{
+		UserID:   merged.UserID,
+		Username: incoming.Username,
+		Cursor: types.CursorPosition{
+			BlockID: merged.Cursor.BlockID,
+			Offset:  merged.Cursor.Offset,
+		},
+		Typing: merged.Typing,
+	}
+	if merged.Selection != nil {
+		result.Selection = &types.SelectionSpan{
+			Start: types.CursorPosition{
+				BlockID: merged.Selection.Start.BlockID,
+				Offset:  merged.Selection.Start.Offset,
+			},
+			End: types.CursorPosition{
+				BlockID: merged.Selection.End.BlockID,
+				Offset:  merged.Selection.End.Offset,
+			},
+		}
+	}
+	return result
+}
+
+func toCRDT(d types.PresenceData) crdt.PresenceState {
+	s := crdt.PresenceState{
+		UserID: d.UserID,
+		Cursor: crdt.CursorPos{BlockID: d.Cursor.BlockID, Offset: d.Cursor.Offset},
+		Typing: d.Typing,
+		Clock:  crdt.NewVectorClock(),
+		Status: make(map[string]bool),
+	}
+	if d.UpdatedAt > 0 {
+		s.UpdatedAt = time.Unix(d.UpdatedAt, 0)
+	}
+	if d.Selection != nil {
+		s.Selection = &crdt.SelectionRange{
+			Start: crdt.CursorPos{BlockID: d.Selection.Start.BlockID, Offset: d.Selection.Start.Offset},
+			End:   crdt.CursorPos{BlockID: d.Selection.End.BlockID, Offset: d.Selection.End.Offset},
+		}
+	}
+	return s
 }

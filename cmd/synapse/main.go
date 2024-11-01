@@ -44,14 +44,23 @@ func main() {
 
 	otEngine := ot.NewEngine(docs)
 
+	rds, err := store.NewRedisStore(cfg.RedisURL)
+	if err != nil {
+		slog.Error("redis connection failed", "err", err)
+		os.Exit(1)
+	}
+	defer rds.Close()
+	slog.Info("connected to redis")
+
 	tokenCfg := auth.TokenConfig{
 		Secret:     cfg.JWTSecret,
 		AccessTTL:  cfg.JWTAccessTTL,
 		RefreshTTL: cfg.JWTRefreshTTL,
 	}
 
-	hub := ws.NewHub(channels, messages, docs, otEngine)
+	hub := ws.NewHub(channels, messages, docs, otEngine, rds)
 	go hub.Run()
+	go hub.RunPresenceCleanup(10*time.Second, 30*time.Second)
 
 	handler := api.NewRouter(users, tokens, channels, messages, docs, hub, tokenCfg, "http://localhost:5173")
 

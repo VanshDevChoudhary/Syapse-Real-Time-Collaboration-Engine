@@ -1,6 +1,10 @@
 package ws
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/shivang-goliyan/synapse/pkg/types"
+)
 
 const (
 	TypeChannelJoin    = "channel:join"
@@ -16,6 +20,10 @@ const (
 	TypeDocumentState     = "document:state"
 	TypeDocumentAck       = "document:ack"
 	TypeDocumentConflict  = "document:conflict"
+
+	TypePresenceUpdate = "presence:update"
+	TypePresenceState  = "presence:state"
+	TypePresenceLeave  = "presence:leave"
 )
 
 // Message is the wire format for all WebSocket communication.
@@ -110,4 +118,24 @@ func UnmarshalMessage(data []byte) (*Message, error) {
 		return nil, err
 	}
 	return &msg, nil
+}
+
+// PresenceUpdatePayload is sent by clients to report cursor/typing state.
+type PresenceUpdatePayload struct {
+	RoomID    string              `json:"room_id"`
+	Cursor    types.CursorPosition `json:"cursor"`
+	Selection *types.SelectionSpan `json:"selection,omitempty"`
+	Typing    bool                 `json:"typing"`
+}
+
+// PresenceStatePayload broadcasts the full member list for a room.
+type PresenceStatePayload struct {
+	RoomID  string             `json:"room_id"`
+	Members []types.PresenceData `json:"members"`
+}
+
+// PresenceLeavePayload notifies that a user left a room.
+type PresenceLeavePayload struct {
+	RoomID string `json:"room_id"`
+	UserID string `json:"user_id"`
 }
