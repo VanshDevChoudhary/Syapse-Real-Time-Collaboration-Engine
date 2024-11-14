@@ -3,6 +3,7 @@
 	import { onDestroy } from 'svelte';
 	import { channels } from '$lib/stores/channels';
 	import { messageStore, type ChatMessage } from '$lib/stores/messages';
+	import { presenceStore } from '$lib/stores/presence';
 	import { ws } from '$lib/stores/websocket';
 	import { api } from '$lib/api';
 	import { goto } from '$app/navigation';
@@ -51,6 +52,7 @@
 
 	$: if (channelId) {
 		messageStore.joinChannel(channelId);
+		presenceStore.join(channelId);
 	}
 
 	const unsubTyping = ws.on('channel:typing', (payload: { channel_id: string; username: string; typing: boolean }) => {
@@ -60,7 +62,6 @@
 			if (!typingUsers.includes(payload.username)) {
 				typingUsers = [...typingUsers, payload.username];
 			}
-			// clear after 3s of silence
 			if (typingTimers.has(payload.username)) {
 				clearTimeout(typingTimers.get(payload.username)!);
 			}
@@ -79,6 +80,7 @@
 
 	onDestroy(() => {
 		messageStore.leaveChannel();
+		presenceStore.leave();
 		unsubTyping();
 		typingTimers.forEach(t => clearTimeout(t));
 	});

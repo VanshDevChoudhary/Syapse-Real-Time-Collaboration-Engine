@@ -1,14 +1,37 @@
 <script lang="ts">
 	import { channels } from '$lib/stores/channels';
 	import { auth } from '$lib/stores/auth';
+	import { presenceStore, getUserColor } from '$lib/stores/presence';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
+	import { api } from '$lib/api';
+
+	interface Member { user_id: string; username: string; }
 
 	let showCreate = false;
 	let newName = '';
 	let creating = false;
+	let channelMembers: Member[] = [];
+
+	const { members: presenceMembers } = presenceStore;
 
 	$: activeId = $page.params.id ?? '';
+
+	$: onlineIds = new Set(
+		Array.from($presenceMembers.values()).map(m => m.user_id)
+	);
+
+	$: if (activeId) {
+		loadMembers(activeId);
+	}
+
+	async function loadMembers(channelId: string) {
+		try {
+			channelMembers = await api<Member[]>(`/channels/${channelId}/members`);
+		} catch {
+			channelMembers = [];
+		}
+	}
 
 	async function handleCreate() {
 		if (!newName.trim()) return;
@@ -29,6 +52,8 @@
 		auth.clear();
 		goto('/login');
 	}
+
+	$: myId = $auth.user?.id;
 </script>
 
 <aside class="w-64 bg-gray-900 border-r border-gray-800 flex flex-col h-full">
@@ -70,6 +95,20 @@
 
 		{#if $channels.length === 0}
 			<p class="text-xs text-gray-600 px-3 py-2">No channels yet</p>
+		{/if}
+
+		<!-- Members of active channel -->
+		{#if activeId && channelMembers.length > 0}
+			<div class="mt-4 px-2 py-1 mb-1">
+				<span class="text-xs font-medium text-gray-500 uppercase tracking-wider">Members</span>
+			</div>
+			{#each channelMembers as member (member.user_id)}
+				{@const online = onlineIds.has(member.user_id) || member.user_id === myId}
+				<div class="flex items-center gap-2 px-3 py-1 text-sm">
+					<span class="w-2 h-2 rounded-full flex-shrink-0 {online ? 'bg-green-400' : 'bg-gray-600'}"></span>
+					<span class="{online ? 'text-gray-200' : 'text-gray-500'}">{member.username}</span>
+				</div>
+			{/each}
 		{/if}
 	</div>
 

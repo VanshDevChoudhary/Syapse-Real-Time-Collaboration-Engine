@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { documentStore, type Block } from '$lib/stores/document';
 	import { isOnline, queueOp, drainQueue } from '$lib/stores/offline';
+	import { presenceStore } from '$lib/stores/presence';
 	import ParagraphBlock from './blocks/ParagraphBlock.svelte';
 	import HeadingBlock from './blocks/HeadingBlock.svelte';
 	import ListBlock from './blocks/ListBlock.svelte';
 	import CodeBlock from './blocks/CodeBlock.svelte';
 	import ConflictDiff from './ConflictDiff.svelte';
+	import PresenceOverlay from './PresenceOverlay.svelte';
 
 	let focusedBlockId: string | null = null;
 	let blockTypeMenu: string | null = null;
@@ -52,6 +54,7 @@
 	function handleFocus(e: CustomEvent<{ blockId: string }>) {
 		focusedBlockId = e.detail.blockId;
 		blockTypeMenu = null;
+		presenceStore.sendCursor({ block_id: e.detail.blockId, offset: 0 });
 	}
 
 	function handleConflictResolved(e: CustomEvent<{ conflictId: string }>) {
@@ -103,9 +106,11 @@
 	{/if}
 
 	{#each blocks as block (block.block_id)}
-		<div class="group relative">
+		<div class="group relative pl-6">
+			<PresenceOverlay blockId={block.block_id} />
+
 			<!-- block controls -->
-			<div class="absolute -left-10 top-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5">
+			<div class="absolute -left-4 top-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5">
 				<button
 					on:click={() => showTypeMenu(block.block_id)}
 					class="w-6 h-6 flex items-center justify-center text-gray-600 hover:text-gray-400 rounded text-xs"

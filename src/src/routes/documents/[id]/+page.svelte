@@ -2,8 +2,10 @@
 	import { page } from '$app/stores';
 	import { onDestroy } from 'svelte';
 	import { documentStore } from '$lib/stores/document';
+	import { presenceStore } from '$lib/stores/presence';
 	import { isOnline } from '$lib/stores/offline';
 	import DocumentEditor from '$lib/components/DocumentEditor.svelte';
+	import PresenceAvatars from '$lib/components/PresenceAvatars.svelte';
 
 	const { title, version, loading } = documentStore;
 
@@ -11,10 +13,12 @@
 
 	$: if (docId) {
 		documentStore.joinDocument(docId);
+		presenceStore.join('doc:' + docId);
 	}
 
 	onDestroy(() => {
 		documentStore.leaveDocument();
+		presenceStore.leave();
 	});
 </script>
 
@@ -27,6 +31,7 @@
 			</h2>
 		</div>
 		<div class="flex items-center gap-3 text-xs">
+			<PresenceAvatars />
 			{#if !$isOnline}
 				<span class="text-yellow-400">offline</span>
 			{/if}
