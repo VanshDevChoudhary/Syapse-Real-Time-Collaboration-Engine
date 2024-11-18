@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -14,7 +15,7 @@ type Config struct {
 	JWTSecret     string
 	JWTAccessTTL  time.Duration
 	JWTRefreshTTL time.Duration
-	P2PThreshold  string
+	P2PThreshold  int
 	LogLevel      string
 	LogFormat     string
 }
@@ -29,7 +30,7 @@ func Load() *Config {
 		JWTSecret:      os.Getenv("JWT_SECRET"),
 		JWTAccessTTL:   parseDuration(envOr("JWT_ACCESS_TTL", "15m")),
 		JWTRefreshTTL:  parseDuration(envOr("JWT_REFRESH_TTL", "168h")),
-		P2PThreshold:   envOr("P2P_THRESHOLD", "50"),
+		P2PThreshold:   parseInt(envOr("P2P_THRESHOLD", "50"), 50),
 		LogLevel:       envOr("LOG_LEVEL", "info"),
 		LogFormat:      envOr("LOG_FORMAT", "text"),
 	}
@@ -48,4 +49,12 @@ func parseDuration(s string) time.Duration {
 		return 15 * time.Minute
 	}
 	return d
+}
+
+func parseInt(s string, fallback int) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return fallback
+	}
+	return n
 }
