@@ -24,6 +24,12 @@ const (
 	TypePresenceUpdate = "presence:update"
 	TypePresenceState  = "presence:state"
 	TypePresenceLeave  = "presence:leave"
+
+	TypeWebRTCOffer  = "webrtc:offer"
+	TypeWebRTCAnswer = "webrtc:answer"
+	TypeWebRTCICE    = "webrtc:ice"
+
+	TypeSystemNegotiateP2P = "system:negotiate-p2p"
 )
 
 // Message is the wire format for all WebSocket communication.
@@ -138,4 +144,26 @@ type PresenceStatePayload struct {
 type PresenceLeavePayload struct {
 	RoomID string `json:"room_id"`
 	UserID string `json:"user_id"`
+}
+
+// WebRTCSignalPayload carries SDP offers/answers between peers.
+type WebRTCSignalPayload struct {
+	RoomID   string          `json:"room_id"`
+	TargetID string          `json:"target_id"`
+	FromID   string          `json:"from_id"`
+	SDP      json.RawMessage `json:"sdp"`
+}
+
+// WebRTCICEPayload carries ICE candidates between peers.
+type WebRTCICEPayload struct {
+	RoomID    string          `json:"room_id"`
+	TargetID  string          `json:"target_id"`
+	FromID    string          `json:"from_id"`
+	Candidate json.RawMessage `json:"candidate"`
+}
+
+// NegotiateP2PPayload tells clients in a room to start P2P negotiation.
+type NegotiateP2PPayload struct {
+	RoomID  string   `json:"room_id"`
+	PeerIDs []string `json:"peer_ids"`
 }
