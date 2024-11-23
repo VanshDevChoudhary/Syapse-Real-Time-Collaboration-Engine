@@ -19,31 +19,33 @@ type clientMessage struct {
 
 // Hub maintains active clients and routes messages between rooms.
 type Hub struct {
-	clients    map[*Client]bool
-	rooms      map[string]map[*Client]bool
-	register   chan *Client
-	unregister chan *Client
-	incoming   chan clientMessage
-	channels   *store.ChannelStore
-	messages   *store.MessageStore
-	docs       *store.DocumentStore
-	otEngine   *ot.Engine
-	redis      *store.RedisStore
+	clients      map[*Client]bool
+	rooms        map[string]map[*Client]bool
+	register     chan *Client
+	unregister   chan *Client
+	incoming     chan clientMessage
+	channels     *store.ChannelStore
+	messages     *store.MessageStore
+	docs         *store.DocumentStore
+	otEngine     *ot.Engine
+	redis        *store.RedisStore
+	p2pThreshold int
 }
 
 // NewHub creates a hub wired to the persistence layer.
-func NewHub(channels *store.ChannelStore, messages *store.MessageStore, docs *store.DocumentStore, otEngine *ot.Engine, redis *store.RedisStore) *Hub {
+func NewHub(channels *store.ChannelStore, messages *store.MessageStore, docs *store.DocumentStore, otEngine *ot.Engine, redis *store.RedisStore, p2pThreshold int) *Hub {
 	return &Hub{
-		clients:    make(map[*Client]bool),
-		rooms:      make(map[string]map[*Client]bool),
-		register:   make(chan *Client),
-		unregister: make(chan *Client),
-		incoming:   make(chan clientMessage, 256),
-		channels:   channels,
-		messages:   messages,
-		docs:       docs,
-		otEngine:   otEngine,
-		redis:      redis,
+		clients:      make(map[*Client]bool),
+		rooms:        make(map[string]map[*Client]bool),
+		register:     make(chan *Client),
+		unregister:   make(chan *Client),
+		incoming:     make(chan clientMessage, 256),
+		channels:     channels,
+		messages:     messages,
+		docs:         docs,
+		otEngine:     otEngine,
+		redis:        redis,
+		p2pThreshold: p2pThreshold,
 	}
 }
 
@@ -119,6 +121,10 @@ func (h *Hub) joinRoom(client *Client, roomID string) {
 	}
 	h.rooms[roomID][client] = true
 	client.rooms[roomID] = true
+
+	if h.p2pThreshold > 0 && len(h.rooms[roomID]) >= h.p2pThreshold {
+		h.sendNegotiateP2P(roomID)
+	}
 }
 
 func (h *Hub) removeFromRoom(client *Client, roomID string) {
@@ -172,6 +178,12 @@ func (h *Hub) handleMessage(client *Client, data []byte) {
 		h.handleDocOp(client, msg.Payload)
 	case TypePresenceUpdate:
 		h.handlePresenceUpdate(client, msg.Payload)
+	case TypeWebRTCOffer:
+		h.handleWebRTCOffer(client, msg.Payload)
+	case TypeWebRTCAnswer:
+		h.handleWebRTCAnswer(client, msg.Payload)
+	case TypeWebRTCICE:
+		h.handleWebRTCICE(client, msg.Payload)
 	default:
 		h.sendError(client, "unknown message type: "+msg.Type)
 	}

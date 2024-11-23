@@ -58,7 +58,7 @@ func main() {
 		RefreshTTL: cfg.JWTRefreshTTL,
 	}
 
-	hub := ws.NewHub(channels, messages, docs, otEngine, rds)
+	hub := ws.NewHub(channels, messages, docs, otEngine, rds, cfg.P2PThreshold)
 	go hub.Run()
 	go hub.RunPresenceCleanup(10*time.Second, 30*time.Second)
 
