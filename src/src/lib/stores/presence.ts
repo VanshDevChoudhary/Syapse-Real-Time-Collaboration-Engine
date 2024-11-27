@@ -1,6 +1,7 @@
 import { writable, get } from 'svelte/store';
 import { ws } from './websocket';
 import { auth } from './auth';
+import { p2p } from '../webrtc/manager';
 
 export interface CursorPos {
 	block_id: string;
@@ -90,11 +91,17 @@ function createPresenceStore() {
 		if (selDebounce) clearTimeout(selDebounce);
 	}
 
+	function sendPresenceUpdate(payload: Record<string, unknown>) {
+		if (!p2p.sendPresence(payload)) {
+			ws.send('presence:update', payload);
+		}
+	}
+
 	function sendCursor(cursor: CursorPos) {
 		if (!currentRoom) return;
 		if (cursorDebounce) clearTimeout(cursorDebounce);
 		cursorDebounce = setTimeout(() => {
-			ws.send('presence:update', {
+			sendPresenceUpdate({
 				room_id: currentRoom,
 				cursor,
 				typing: false,
@@ -106,7 +113,7 @@ function createPresenceStore() {
 		if (!currentRoom) return;
 		if (selDebounce) clearTimeout(selDebounce);
 		selDebounce = setTimeout(() => {
-			ws.send('presence:update', {
+			sendPresenceUpdate({
 				room_id: currentRoom,
 				cursor: selection.start,
 				selection,
@@ -117,7 +124,7 @@ function createPresenceStore() {
 
 	function sendTyping(typing: boolean) {
 		if (!currentRoom) return;
-		ws.send('presence:update', {
+		sendPresenceUpdate({
 			room_id: currentRoom,
 			cursor: { block_id: '', offset: 0 },
 			typing,
