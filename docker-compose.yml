@@ -49,6 +49,22 @@ services:
       timeout: 5s
       retries: 3
 
+  seed:
+    image: golang:1.22-alpine
+    container_name: synapse-seed
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: ["go", "run", "./cmd/seed/"]
+    environment:
+      - SCYLLA_HOSTS=scylla:9042
+      - SCYLLA_KEYSPACE=synapse
+    depends_on:
+      scylla:
+        condition: service_healthy
+    profiles:
+      - seed
+
   web:
     build:
       context: .
