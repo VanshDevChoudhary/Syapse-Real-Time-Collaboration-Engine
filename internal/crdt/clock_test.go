@@ -31,7 +31,7 @@ func TestLamportClock_Merge(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			l := LamportClock{Value: tt.local}
-			l.Merge(LamportClock{Value: tt.remote})
+			l.Merge(tt.remote)
 			if l.Value != tt.expected {
 				t.Errorf("got %d, want %d", l.Value, tt.expected)
 			}
@@ -53,8 +53,7 @@ func TestLamportClock_HappenedBefore(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			a := LamportClock{Value: tt.a}
-			b := LamportClock{Value: tt.b}
-			if got := a.HappenedBefore(b); got != tt.want {
+			if got := a.HappenedBefore(tt.b); got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})

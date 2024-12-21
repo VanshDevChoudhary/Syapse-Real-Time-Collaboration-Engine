@@ -17,19 +17,19 @@ func (l *LamportClock) Increment() {
 
 // Merge updates the clock on receiving a remote timestamp.
 // Sets value to max(local, remote) + 1.
-func (l *LamportClock) Merge(other LamportClock) {
+func (l *LamportClock) Merge(remoteValue uint64) {
 	l.mu.Lock()
-	if other.Value > l.Value {
-		l.Value = other.Value
+	if remoteValue > l.Value {
+		l.Value = remoteValue
 	}
 	l.Value++
 	l.mu.Unlock()
 }
 
 // HappenedBefore returns true if this clock's value is strictly less
-// than the other clock's value.
-func (l *LamportClock) HappenedBefore(other LamportClock) bool {
-	return l.Value < other.Value
+// than the other's value.
+func (l *LamportClock) HappenedBefore(otherValue uint64) bool {
+	return l.Value < otherValue
 }
 
 // VectorClock tracks logical time across multiple nodes.
