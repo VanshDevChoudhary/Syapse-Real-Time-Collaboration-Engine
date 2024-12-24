@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { channels } from '$lib/stores/channels';
 	import { auth } from '$lib/stores/auth';
-	import { presenceStore, getUserColor } from '$lib/stores/presence';
+	import { presenceStore } from '$lib/stores/presence';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { api } from '$lib/api';
@@ -94,7 +94,13 @@
 		{/each}
 
 		{#if $channels.length === 0}
-			<p class="text-xs text-gray-600 px-3 py-2">No channels yet</p>
+			<div class="px-3 py-4 text-center">
+				<p class="text-xs text-gray-500 mb-2">No channels yet</p>
+				<button
+					on:click={() => showCreate = true}
+					class="text-xs text-blue-400 hover:text-blue-300"
+				>Create your first channel</button>
+			</div>
 		{/if}
 
 		<!-- Members of active channel -->

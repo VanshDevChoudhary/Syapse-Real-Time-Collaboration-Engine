@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { presenceStore, getUserColor, type PresenceMember } from '$lib/stores/presence';
+	import { presenceStore, getUserColor } from '$lib/stores/presence';
 
 	export let blockId: string;
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { documentStore, type Block } from '$lib/stores/document';
-	import { isOnline, queueOp, drainQueue } from '$lib/stores/offline';
+	import { documentStore } from '$lib/stores/document';
+	import { isOnline, drainQueue } from '$lib/stores/offline';
 	import { presenceStore } from '$lib/stores/presence';
 	import ParagraphBlock from './blocks/ParagraphBlock.svelte';
 	import HeadingBlock from './blocks/HeadingBlock.svelte';

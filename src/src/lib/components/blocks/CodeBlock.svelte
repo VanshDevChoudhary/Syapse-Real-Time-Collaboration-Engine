@@ -12,7 +12,7 @@
 		focus: { blockId: string };
 	}>();
 
-	let el: HTMLPreElement;
+	let el: HTMLDivElement;
 
 	function handleInput() {
 		dispatch('update', { blockId, text: el.textContent || '' });
@@ -40,7 +40,7 @@
 	}
 </script>
 
-<pre
+<div
 	bind:this={el}
 	contenteditable="true"
 	class="outline-none py-2 px-3 text-sm text-green-300 bg-gray-900 border border-gray-700 rounded-md font-mono min-h-[2em] whitespace-pre-wrap focus:border-gray-600 transition-colors"
@@ -49,4 +49,4 @@
 	on:focus={handleFocus}
 	role="textbox"
 	tabindex="0"
->{content}</pre>
+>{content}</div>
