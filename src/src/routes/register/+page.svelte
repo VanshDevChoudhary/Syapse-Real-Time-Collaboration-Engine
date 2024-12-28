@@ -14,8 +14,8 @@
 		try {
 			await register(email, username, password);
 			goto('/');
-		} catch (e: any) {
-			error = e.message || 'Registration failed';
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Registration failed';
 		} finally {
 			loading = false;
 		}

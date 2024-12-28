@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { auth } from './stores/auth';
+import { auth, type AuthUser } from './stores/auth';
 
 const BASE = '/api/v1';
 
@@ -75,7 +75,7 @@ export class ApiError extends Error {
 }
 
 export async function register(email: string, username: string, password: string) {
-	const data = await api<{ user: any; access_token: string; refresh_token: string }>(
+	const data = await api<{ user: AuthUser; access_token: string; refresh_token: string }>(
 		'/auth/register',
 		{ method: 'POST', body: JSON.stringify({ email, username, password }) }
 	);
@@ -84,7 +84,7 @@ export async function register(email: string, username: string, password: string
 }
 
 export async function login(email: string, password: string) {
-	const data = await api<{ user: any; access_token: string; refresh_token: string }>(
+	const data = await api<{ user: AuthUser; access_token: string; refresh_token: string }>(
 		'/auth/login',
 		{ method: 'POST', body: JSON.stringify({ email, password }) }
 	);

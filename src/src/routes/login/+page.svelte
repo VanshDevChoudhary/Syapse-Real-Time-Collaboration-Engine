@@ -13,8 +13,8 @@
 		try {
 			await login(email, password);
 			goto('/');
-		} catch (e: any) {
-			error = e.message || 'Login failed';
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Login failed';
 		} finally {
 			loading = false;
 		}

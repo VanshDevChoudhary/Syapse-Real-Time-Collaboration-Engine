@@ -82,8 +82,6 @@ function createMessageStore() {
 		if (!currentChannel) return;
 		const current = get(messages);
 		if (current.length === 0) return;
-		// oldest message is first in the array
-		const oldest = current[0];
 		loading.set(true);
 		// TODO: implement load-more via WS or REST pagination
 	}

@@ -2,7 +2,7 @@
 	import { page } from '$app/stores';
 	import { onDestroy } from 'svelte';
 	import { channels } from '$lib/stores/channels';
-	import { messageStore, type ChatMessage } from '$lib/stores/messages';
+	import { messageStore } from '$lib/stores/messages';
 	import { presenceStore } from '$lib/stores/presence';
 	import { ws } from '$lib/stores/websocket';
 	import { api } from '$lib/api';

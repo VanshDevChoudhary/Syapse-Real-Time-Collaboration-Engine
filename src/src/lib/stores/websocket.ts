@@ -6,6 +6,7 @@ type WSMessage = {
 	payload: unknown;
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type WSListener = (payload: any) => void;
 
 const RECONNECT_BASE = 1000;
@@ -14,7 +15,7 @@ const RECONNECT_MAX = 30000;
 function createWebSocketStore() {
 	const connected = writable(false);
 	let socket: WebSocket | null = null;
-	let listeners = new Map<string, Set<WSListener>>();
+	const listeners = new Map<string, Set<WSListener>>();
 	let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	let reconnectDelay = RECONNECT_BASE;
 	let intentionalClose = false;
