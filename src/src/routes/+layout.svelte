@@ -4,19 +4,27 @@
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { browser } from '$app/environment';
+	import { onDestroy } from 'svelte';
 	import { channels } from '$lib/stores/channels';
 	import { ws } from '$lib/stores/websocket';
+	import { toasts } from '$lib/stores/toast';
 	import ChannelSidebar from '$lib/components/ChannelSidebar.svelte';
+	import Toast from '$lib/components/Toast.svelte';
 
 	const publicRoutes = ['/login', '/register'];
+
+	let checking = true;
 
 	$: isPublic = publicRoutes.includes($page.url.pathname);
 	$: isChannelRoute = $page.url.pathname.startsWith('/channels');
 	$: isDocumentRoute = $page.url.pathname.startsWith('/documents');
 
 	$: {
-		if (browser && !$auth.user && !isPublic) {
-			goto('/login');
+		if (browser) {
+			checking = false;
+			if (!$auth.user && !isPublic) {
+				goto('/login');
+			}
 		}
 	}
 
@@ -29,6 +37,12 @@
 		ws.disconnect();
 		channels.reset();
 	}
+
+	const unsubError = ws.on('error', (payload: { message: string }) => {
+		toasts.show(payload.message || 'Something went wrong');
+	});
+
+	onDestroy(unsubError);
 </script>
 
 <svelte:head>
@@ -36,7 +50,14 @@
 </svelte:head>
 
 <div class="min-h-screen bg-gray-950 text-gray-100">
-	{#if $auth.user && (isChannelRoute || isDocumentRoute)}
+	{#if checking}
+		<div class="flex items-center justify-center h-screen">
+			<div class="flex flex-col items-center gap-3">
+				<div class="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+				<span class="text-sm text-gray-500">Loading...</span>
+			</div>
+		</div>
+	{:else if $auth.user && (isChannelRoute || isDocumentRoute)}
 		<div class="flex h-screen">
 			<ChannelSidebar />
 			<main class="flex-1 flex flex-col min-w-0">
@@ -47,3 +68,5 @@
 		<slot />
 	{/if}
 </div>
+
+<Toast />
