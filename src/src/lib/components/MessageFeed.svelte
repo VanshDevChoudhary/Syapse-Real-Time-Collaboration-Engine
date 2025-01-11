@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterUpdate, onMount } from 'svelte';
+	import { afterUpdate } from 'svelte';
 	import { messageStore } from '$lib/stores/messages';
 	import { auth } from '$lib/stores/auth';
 
@@ -32,7 +32,20 @@
 	class="flex-1 overflow-y-auto px-4 py-2 space-y-1"
 >
 	{#if $loading}
-		<div class="text-center text-gray-500 text-sm py-4">Loading...</div>
+		<div class="space-y-3 py-3">
+			{#each [0, 1, 2, 3, 4, 5] as i (i)}
+				<div class="flex items-start gap-2 px-2">
+					<div class="w-8 h-8 rounded-full bg-gray-800 animate-pulse flex-shrink-0"></div>
+					<div class="flex-1 space-y-1.5">
+						<div class="flex gap-2">
+							<div class="h-3 w-16 bg-gray-800 rounded animate-pulse"></div>
+							<div class="h-3 w-10 bg-gray-800/50 rounded animate-pulse"></div>
+						</div>
+						<div class="h-3 bg-gray-800 rounded animate-pulse" style="width: {50 + Math.random() * 40}%"></div>
+					</div>
+				</div>
+			{/each}
+		</div>
 	{/if}
 
 	{#each $messages as msg (msg.message_id)}
