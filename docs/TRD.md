@@ -92,7 +92,7 @@ Monolith with internal package boundaries. Go backend is a single binary with cl
 ### 3.2 State Management
 
 - **Svelte stores** for global state (auth, active user, active channel)
-- **Per-component state** via Svelte 5 `$state` runes for local UI
+- **Per-component state** via standard Svelte `let` declarations and `$:` reactive statements
 - **WebSocket store** — singleton writable store managing connection lifecycle, message dispatch, reconnection
 - **Presence store** — derived from WebSocket messages, keyed by room/user
 - **Document store** — per-document reactive state with operation queue

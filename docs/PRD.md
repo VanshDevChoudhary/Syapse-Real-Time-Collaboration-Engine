@@ -272,13 +272,13 @@ No admin role in V1. Shivang IS the admin. Database scripts handle any managemen
 These files are what a reviewer will look at first:
 
 ```
-docs/CRDT_DESIGN.md         — Vector clock CRDT algorithm with merge examples
-docs/OFFLINE_SYNC.md        — OT merge strategy, conflict detection, resolution rules
-internal/crdt/presence.go   — The CRDT implementation in Go (showcase file)
-internal/ot/transform.go    — Operational transform engine
-src/lib/conflict-ui/        — Svelte components for conflict resolution
-tests/crdt_test.go          — Fuzz tests: random concurrent edits always converge
-tests/ot_test.go            — Property-based tests for OT transform functions
+docs/CRDT_DESIGN.md                    — Vector clock CRDT algorithm with merge examples
+docs/OFFLINE_SYNC.md                   — OT merge strategy, conflict detection, resolution rules
+internal/crdt/presence.go              — The CRDT merge implementation (showcase file)
+internal/ot/transform.go              — Operational transform engine
+src/src/lib/components/ConflictDiff.svelte — Conflict resolution UI
+internal/crdt/presence_test.go         — Fuzz tests: random concurrent edits always converge
+internal/ot/transform_test.go          — Property-based tests for OT transform functions
 ```
 
 ---
