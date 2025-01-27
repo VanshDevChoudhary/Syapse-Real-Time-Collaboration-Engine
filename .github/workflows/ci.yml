@@ -55,3 +55,15 @@ jobs:
 
       - name: Type check
         run: npm run check
+
+  docker:
+    name: Docker build check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -t synapse-api .
+
+      - name: Build Web image
+        run: docker build -t synapse-web -f Dockerfile.web .
