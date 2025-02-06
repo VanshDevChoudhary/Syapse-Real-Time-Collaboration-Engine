@@ -203,9 +203,16 @@ func (s *DocumentStore) UpdateBlock(ctx context.Context, docID, blockID, blockTy
 		return err
 	}
 
+	var currentVersion int
+	if err := s.session.Query(
+		"SELECT version FROM document_blocks WHERE document_id = ? AND block_id = ?", dUUID, bUUID,
+	).WithContext(ctx).Scan(&currentVersion); err != nil && err != gocql.ErrNotFound {
+		return err
+	}
+
 	return s.session.Query(
-		"UPDATE document_blocks SET type = ?, content = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE document_id = ? AND block_id = ?",
-		blockType, content, uUUID, time.Now(), dUUID, bUUID,
+		"UPDATE document_blocks SET type = ?, content = ?, version = ?, updated_by = ?, updated_at = ? WHERE document_id = ? AND block_id = ?",
+		blockType, content, currentVersion+1, uUUID, time.Now(), dUUID, bUUID,
 	).WithContext(ctx).Exec()
 }
 

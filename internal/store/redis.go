@@ -52,7 +52,7 @@ func (r *RedisStore) SetPresence(ctx context.Context, roomID string, data types.
 	key := presenceKey(roomID)
 	pipe := r.client.Pipeline()
 	pipe.HSet(ctx, key, data.UserID, raw)
-	pipe.Expire(ctx, key, 60*time.Second)
+	pipe.Expire(ctx, key, 10*time.Minute)
 	_, err = pipe.Exec(ctx)
 	return err
 }

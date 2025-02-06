@@ -45,20 +45,23 @@ func main() {
 
 	ctx := context.Background()
 
-	alice, bob := s.seedUsers(ctx)
-	engCh, desCh := s.seedChannels(ctx, alice, bob)
-	s.seedMessages(ctx, engCh, alice, bob)
+	alice, bob, charlie, dana := s.seedUsers(ctx)
+	engCh, desCh, generalCh := s.seedChannels(ctx, alice, bob, charlie, dana)
+	s.seedMessages(ctx, engCh, desCh, generalCh, alice, bob, charlie, dana)
 	s.seedDocument(ctx, engCh, alice, bob)
+	s.seedDesignDoc(ctx, desCh, bob, charlie)
 
 	fmt.Println("\n--- Seed Summary ---")
-	fmt.Printf("Users:    alice (%s), bob (%s)\n", alice.id, bob.id)
-	fmt.Printf("Channels: engineering (%s), design (%s)\n", engCh, desCh)
-	fmt.Println("Messages: 25 messages in #engineering")
-	fmt.Println("Document: 'Architecture Notes' with 6 blocks")
+	fmt.Printf("Users:    alice (%s), bob (%s), charlie (%s), dana (%s)\n", alice.id, bob.id, charlie.id, dana.id)
+	fmt.Printf("Channels: engineering (%s), design (%s), general (%s)\n", engCh, desCh, generalCh)
+	fmt.Println("Messages: 25 in #engineering, 18 in #design, 12 in #general")
+	fmt.Println("Documents: 'Architecture Notes' (6 blocks), 'Design System' (5 blocks)")
 	fmt.Println("Conflicts: 1 unresolved, 1 resolved")
 	fmt.Println("\nLogin:")
-	fmt.Println("  alice@demo.com / password123")
-	fmt.Println("  bob@demo.com   / password123")
+	fmt.Println("  alice@demo.com   / password123")
+	fmt.Println("  bob@demo.com     / password123")
+	fmt.Println("  charlie@demo.com / password123")
+	fmt.Println("  dana@demo.com    / password123")
 	fmt.Println("seed: done")
 	os.Exit(0)
 }
@@ -68,7 +71,7 @@ type demoUser struct {
 	username string
 }
 
-func (s *seedCtx) seedUsers(ctx context.Context) (alice, bob demoUser) {
+func (s *seedCtx) seedUsers(ctx context.Context) (alice, bob, charlie, dana demoUser) {
 	fmt.Println("seed: creating users...")
 
 	type userDef struct {
@@ -80,6 +83,8 @@ func (s *seedCtx) seedUsers(ctx context.Context) (alice, bob demoUser) {
 	defs := []userDef{
 		{"alice@demo.com", "alice", "password123"},
 		{"bob@demo.com", "bob", "password123"},
+		{"charlie@demo.com", "charlie", "password123"},
+		{"dana@demo.com", "dana", "password123"},
 	}
 
 	var users []demoUser
@@ -110,10 +115,10 @@ func (s *seedCtx) seedUsers(ctx context.Context) (alice, bob demoUser) {
 		fmt.Printf("  + %s (%s)\n", d.username, uid)
 	}
 
-	return users[0], users[1]
+	return users[0], users[1], users[2], users[3]
 }
 
-func (s *seedCtx) seedChannels(ctx context.Context, alice, bob demoUser) (engID, desID string) {
+func (s *seedCtx) seedChannels(ctx context.Context, alice, bob, charlie, dana demoUser) (engID, desID, generalID string) {
 	fmt.Println("seed: creating channels...")
 
 	eng, err := s.channels.CreateChannel(ctx, "engineering", "Backend architecture, infra, and sprint planning", alice.id)
@@ -124,19 +129,39 @@ func (s *seedCtx) seedChannels(ctx context.Context, alice, bob demoUser) (engID,
 	if err != nil {
 		log.Fatalf("seed: create design channel: %v", err)
 	}
+	gen, err := s.channels.CreateChannel(ctx, "general", "Watercooler, announcements, random", charlie.id)
+	if err != nil {
+		log.Fatalf("seed: create general channel: %v", err)
+	}
 
-	// alice owns engineering, add both as members
+	allUsers := []demoUser{alice, bob, charlie, dana}
+
+	// engineering — alice owns
 	s.mustAddMember(ctx, eng.ID, alice, "owner")
 	s.mustAddMember(ctx, eng.ID, bob, "member")
+	s.mustAddMember(ctx, eng.ID, charlie, "member")
+	s.mustAddMember(ctx, eng.ID, dana, "member")
 
-	// bob owns design, add both as members
+	// design — bob owns
 	s.mustAddMember(ctx, des.ID, bob, "owner")
 	s.mustAddMember(ctx, des.ID, alice, "member")
+	s.mustAddMember(ctx, des.ID, charlie, "member")
+	s.mustAddMember(ctx, des.ID, dana, "member")
 
-	fmt.Printf("  + engineering (%s) — alice owns, bob joined\n", eng.ID)
-	fmt.Printf("  + design (%s) — bob owns, alice joined\n", des.ID)
+	// general — all members
+	for i, u := range allUsers {
+		role := "member"
+		if i == 2 {
+			role = "owner"
+		}
+		s.mustAddMember(ctx, gen.ID, u, role)
+	}
 
-	return eng.ID, des.ID
+	fmt.Printf("  + engineering (%s)\n", eng.ID)
+	fmt.Printf("  + design (%s)\n", des.ID)
+	fmt.Printf("  + general (%s)\n", gen.ID)
+
+	return eng.ID, des.ID, gen.ID
 }
 
 func (s *seedCtx) mustAddMember(ctx context.Context, channelID string, u demoUser, role string) {
@@ -146,7 +171,7 @@ func (s *seedCtx) mustAddMember(ctx context.Context, channelID string, u demoUse
 }
 
 var engConversation = []struct {
-	user int // 0=alice, 1=bob
+	user int // 0=alice, 1=bob, 2=charlie, 3=dana
 	text string
 }{
 	{0, "hey, did you see the latency numbers from yesterday's load test?"},
@@ -176,22 +201,83 @@ var engConversation = []struct {
 	{0, "cool. ping me if the version parsing gives you trouble"},
 }
 
-func (s *seedCtx) seedMessages(ctx context.Context, channelID string, alice, bob demoUser) {
+var designConversation = []struct {
+	user int
+	text string
+}{
+	{1, "pushed the new color tokens to the design system doc. espresso palette is locked in"},
+	{2, "nice. the contrast ratio on espresso-500 over 900 might be tight for body text"},
+	{1, "checked it — 4.7:1 which passes AA. we use espresso-200 for body anyway"},
+	{2, "fair enough. what about the amber accent? any a11y concerns?"},
+	{1, "amber on espresso-900 is 5.2:1, clean pass. amber on espresso-800 drops to 4.1 though"},
+	{2, "so we keep amber buttons on dark bg only. got it"},
+	{3, "are we using Inter everywhere or mixing fonts?"},
+	{1, "Inter for UI, Playfair Display for hero headings only. the serif adds weight to landing pages"},
+	{3, "love the combo. what about code blocks?"},
+	{1, "monospace stack: 'SF Mono', 'Fira Code', monospace. green-on-dark terminal aesthetic"},
+	{2, "the skeleton loaders alice built look great btw. subtle pulse animation"},
+	{0, "thanks! tried to keep them close to the actual content layout so the jump feels minimal"},
+	{3, "one thing — the channel sidebar active state. white bg on dark feels jarring"},
+	{1, "hmm you're right. maybe a softer highlight? espresso-200 with lower opacity?"},
+	{0, "or just use a left border accent in amber instead of the full bg"},
+	{2, "left border is cleaner. let me mock that up"},
+	{3, "also the presence dots need to be bigger. 2.5px is hard to see at 1080p"},
+	{1, "bump to 8px with the border trick? 6px dot + 2px border-espresso-800"},
+}
+
+var generalConversation = []struct {
+	user int
+	text string
+}{
+	{2, "anyone else's docker eating 30gb of disk space?"},
+	{0, "lol yes. docker system prune is your friend"},
+	{1, "i just set up a cron job to prune weekly. saved my sanity"},
+	{3, "speaking of — are we doing friday demos this week?"},
+	{0, "yeah 3pm IST. i'll show the P2P transport switching"},
+	{1, "i can demo the conflict resolution flow"},
+	{2, "i'll have the skeleton loaders PR up by then too"},
+	{3, "perfect. should we record it?"},
+	{0, "good idea. we can use it for the README showcase"},
+	{2, "i'll set up OBS. anyone have a good screen recording setup on linux?"},
+	{1, "SimpleScreenRecorder works. just make sure to capture the right monitor"},
+	{3, "meeting notes doc is in #engineering if anyone needs to add agenda items"},
+}
+
+func (s *seedCtx) seedMessages(ctx context.Context, engCh, desCh, generalCh string, alice, bob, charlie, dana demoUser) {
+	users := []demoUser{alice, bob, charlie, dana}
+
 	fmt.Println("seed: inserting messages in #engineering...")
-
-	users := []demoUser{alice, bob}
-
 	for _, msg := range engConversation {
 		u := users[msg.user]
-		// small sleep to guarantee timeuuid ordering
 		time.Sleep(2 * time.Millisecond)
-		_, err := s.messages.InsertMessage(ctx, channelID, u.id, u.username, msg.text)
+		_, err := s.messages.InsertMessage(ctx, engCh, u.id, u.username, msg.text)
 		if err != nil {
 			log.Fatalf("seed: insert message: %v", err)
 		}
 	}
+	fmt.Printf("  + %d messages in #engineering\n", len(engConversation))
 
-	fmt.Printf("  + %d messages seeded\n", len(engConversation))
+	fmt.Println("seed: inserting messages in #design...")
+	for _, msg := range designConversation {
+		u := users[msg.user]
+		time.Sleep(2 * time.Millisecond)
+		_, err := s.messages.InsertMessage(ctx, desCh, u.id, u.username, msg.text)
+		if err != nil {
+			log.Fatalf("seed: insert message: %v", err)
+		}
+	}
+	fmt.Printf("  + %d messages in #design\n", len(designConversation))
+
+	fmt.Println("seed: inserting messages in #general...")
+	for _, msg := range generalConversation {
+		u := users[msg.user]
+		time.Sleep(2 * time.Millisecond)
+		_, err := s.messages.InsertMessage(ctx, generalCh, u.id, u.username, msg.text)
+		if err != nil {
+			log.Fatalf("seed: insert message: %v", err)
+		}
+	}
+	fmt.Printf("  + %d messages in #general\n", len(generalConversation))
 }
 
 func (s *seedCtx) seedDocument(ctx context.Context, channelID string, alice, bob demoUser) {
@@ -229,7 +315,6 @@ func (s *seedCtx) seedDocument(ctx context.Context, channelID string, alice, bob
 			log.Fatalf("seed: insert block %d: %v", i, err)
 		}
 
-		// build op log entry
 		vc.Increment(b.author.id)
 		serverVersion++
 
@@ -254,21 +339,76 @@ func (s *seedCtx) seedDocument(ctx context.Context, channelID string, alice, bob
 		time.Sleep(2 * time.Millisecond)
 	}
 
-	// update doc version to match
 	if err := s.docs.SetVersion(doc.ID, serverVersion); err != nil {
 		log.Fatalf("seed: set doc version: %v", err)
 	}
 
 	fmt.Printf("  + document %s with %d blocks, version=%d\n", doc.ID, len(blocks), serverVersion)
 
-	// --- Conflict scenarios ---
 	s.seedConflicts(ctx, doc.ID, blockIDs, alice, bob, &serverVersion, vc)
+}
+
+func (s *seedCtx) seedDesignDoc(ctx context.Context, channelID string, bob, charlie demoUser) {
+	fmt.Println("seed: creating document 'Design System'...")
+
+	doc, err := s.docs.CreateDocument(ctx, "Design System", channelID, bob.id)
+	if err != nil {
+		log.Fatalf("seed: create design doc: %v", err)
+	}
+
+	type blockDef struct {
+		btype   string
+		content string
+		author  demoUser
+	}
+
+	blocks := []blockDef{
+		{"heading", "Midnight Espresso Design System", bob},
+		{"paragraph", "The visual language is built around the espresso color palette — warm neutrals ranging from near-black (950: #0A0908) to off-white (100: #F5F5F4). Amber (#ec9c13) serves as the primary accent for interactive elements, CTAs, and focus states.", bob},
+		{"code", "colors: {\n  espresso: {\n    950: '#0A0908',\n    900: '#12100E',\n    800: '#1C1917',\n    700: '#2E2A27',\n    600: '#44403C',\n    500: '#78716C',\n  },\n  amber: {\n    DEFAULT: '#ec9c13',\n    hover: '#d48b0f',\n    glow: 'rgba(236, 156, 19, 0.15)',\n  },\n}", charlie},
+		{"list", "- Typography: Inter (UI) + Playfair Display (headings)\n- Spacing: 4px base grid, 8px component padding\n- Borders: 1px espresso-700 default, amber on focus\n- Animations: 150ms ease for hovers, 300ms for transitions\n- Shadows: minimal, used only on elevated cards and dropdowns", bob},
+		{"paragraph", "Component states follow a consistent pattern: default uses espresso-500 text, hover transitions to espresso-200 or amber depending on emphasis level, active states use scale(0.98) for tactile feedback. Disabled elements drop to 40% opacity with cursor-not-allowed.", charlie},
+	}
+
+	vc := crdt.NewVectorClock()
+	serverVersion := 0
+
+	for i, b := range blocks {
+		bid, _ := gocql.RandomUUID()
+
+		if err := s.docs.InsertBlock(ctx, doc.ID, bid.String(), b.btype, b.content, i, b.author.id); err != nil {
+			log.Fatalf("seed: insert design block %d: %v", i, err)
+		}
+
+		vc.Increment(b.author.id)
+		serverVersion++
+
+		op := ot.Operation{
+			Type:    ot.InsertBlock,
+			BlockID: bid.String(),
+			Content: ot.BlockContent{Type: b.btype, Text: b.content},
+			UserID:        b.author.id,
+			VectorClock:   vc.Copy(),
+			ServerVersion: serverVersion,
+		}
+
+		if err := s.docs.AppendOperation(doc.ID, op); err != nil {
+			log.Fatalf("seed: append design op %d: %v", i, err)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+
+	if err := s.docs.SetVersion(doc.ID, serverVersion); err != nil {
+		log.Fatalf("seed: set design doc version: %v", err)
+	}
+
+	fmt.Printf("  + document %s with %d blocks\n", doc.ID, len(blocks))
 }
 
 func (s *seedCtx) seedConflicts(ctx context.Context, docID string, blockIDs []string, alice, bob demoUser, serverVersion *int, vc crdt.VectorClock) {
 	fmt.Println("seed: creating conflict scenarios...")
 
-	// Conflict 1: UNRESOLVED — both edited paragraph at index 2 (the ScyllaDB paragraph)
+	// Conflict 1: UNRESOLVED — both edited paragraph at index 2
 	conflictBlockID := blockIDs[2]
 	aliceVersion := `{"type":"paragraph","text":"ScyllaDB handles all durable storage. Tables are denormalized by access pattern — we accept the write amplification for single-partition reads. Redis is ephemeral only: presence + pub/sub. We should consider adding a write-behind cache layer for hot partitions."}`
 	bobVersion := `{"type":"paragraph","text":"ScyllaDB handles durable storage with denormalized tables optimized per query. Write amplification is the tradeoff. Redis covers presence and cross-node pub/sub. The current Redis setup might need sentinel for HA in production."}`
@@ -279,7 +419,6 @@ func (s *seedCtx) seedConflicts(ctx context.Context, docID string, blockIDs []st
 	}
 	fmt.Printf("  + unresolved conflict %s on block %s\n", cm1.ConflictID, conflictBlockID)
 
-	// Also log the conflicting ops
 	*serverVersion++
 	vc.Increment(alice.id)
 	opA := ot.Operation{
@@ -322,7 +461,6 @@ func (s *seedCtx) seedConflicts(ctx context.Context, docID string, blockIDs []st
 		log.Fatalf("seed: create resolved conflict: %v", err)
 	}
 
-	// record the conflicting update ops
 	*serverVersion++
 	vc.Increment(alice.id)
 	s.docs.AppendOperation(docID, ot.Operation{
@@ -346,19 +484,16 @@ func (s *seedCtx) seedConflicts(ctx context.Context, docID string, blockIDs []st
 		ServerVersion: *serverVersion,
 	})
 
-	// resolve it — alice accepted bob's version with minor edits
 	resolution := "Accepted bob's version. Added server-side validation point to the list."
 	if err := s.docs.ResolveConflictMarker(ctx, docID, cm2.ConflictID, alice.id, resolution); err != nil {
 		log.Fatalf("seed: resolve conflict: %v", err)
 	}
 
-	// update the block to the resolved content
 	resolvedContent := "- OT engine: TP1 transformation for all op pairs\n- Vector clocks for causal ordering\n- Explicit conflict markers (no silent overwrites)\n- Offline compose optimization\n- Server-side validation before applying ops"
 	if err := s.docs.UpdateBlock(ctx, docID, resolvedBlockID, "list", resolvedContent, alice.id); err != nil {
 		log.Fatalf("seed: update resolved block: %v", err)
 	}
 
-	// update doc version
 	if err := s.docs.SetVersion(docID, *serverVersion); err != nil {
 		log.Fatalf("seed: set final doc version: %v", err)
 	}
