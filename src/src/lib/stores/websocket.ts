@@ -19,6 +19,7 @@ function createWebSocketStore() {
 	let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	let reconnectDelay = RECONNECT_BASE;
 	let intentionalClose = false;
+	let pendingQueue: string[] = [];
 
 	function connect() {
 		const state = get(auth);
@@ -34,6 +35,10 @@ function createWebSocketStore() {
 		socket.onopen = () => {
 			connected.set(true);
 			reconnectDelay = RECONNECT_BASE;
+			for (const msg of pendingQueue) {
+				socket!.send(msg);
+			}
+			pendingQueue = [];
 		};
 
 		socket.onclose = () => {
@@ -72,6 +77,7 @@ function createWebSocketStore() {
 
 	function disconnect() {
 		intentionalClose = true;
+		pendingQueue = [];
 		if (reconnectTimer) {
 			clearTimeout(reconnectTimer);
 			reconnectTimer = null;
@@ -82,8 +88,12 @@ function createWebSocketStore() {
 	}
 
 	function send(type: string, payload: unknown) {
-		if (!socket || socket.readyState !== WebSocket.OPEN) return;
-		socket.send(JSON.stringify({ type, payload }));
+		const raw = JSON.stringify({ type, payload });
+		if (socket && socket.readyState === WebSocket.OPEN) {
+			socket.send(raw);
+		} else {
+			pendingQueue.push(raw);
+		}
 	}
 
 	function on(type: string, fn: WSListener): () => void {

@@ -1,16 +1,19 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
+const apiTarget = process.env.API_URL || 'http://localhost:8080';
+const wsTarget = apiTarget.replace(/^http/, 'ws');
+
 export default defineConfig({
 	plugins: [sveltekit()],
 	server: {
 		proxy: {
 			'/api': {
-				target: 'http://localhost:8080',
+				target: apiTarget,
 				changeOrigin: true,
 			},
 			'/ws': {
-				target: 'ws://localhost:8080',
+				target: wsTarget,
 				ws: true,
 			},
 		},

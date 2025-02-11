@@ -52,6 +52,7 @@ function createPresenceStore() {
 	let unsubLeave: (() => void) | null = null;
 	let cursorDebounce: ReturnType<typeof setTimeout> | null = null;
 	let selDebounce: ReturnType<typeof setTimeout> | null = null;
+	let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
 
 	function join(roomID: string) {
 		if (currentRoom === roomID) return;
@@ -78,6 +79,15 @@ function createPresenceStore() {
 				return new Map(m);
 			});
 		});
+
+		heartbeatInterval = setInterval(() => {
+			if (!currentRoom) return;
+			ws.send('presence:update', {
+				room_id: currentRoom,
+				cursor: { block_id: '', offset: 0 },
+				typing: false,
+			});
+		}, 30_000);
 	}
 
 	function leave() {
@@ -89,6 +99,10 @@ function createPresenceStore() {
 		members.set(new Map());
 		if (cursorDebounce) clearTimeout(cursorDebounce);
 		if (selDebounce) clearTimeout(selDebounce);
+		if (heartbeatInterval) {
+			clearInterval(heartbeatInterval);
+			heartbeatInterval = null;
+		}
 	}
 
 	function sendPresenceUpdate(payload: Record<string, unknown>) {

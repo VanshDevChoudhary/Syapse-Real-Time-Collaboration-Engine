@@ -11,13 +11,14 @@
 	import ChannelSidebar from '$lib/components/ChannelSidebar.svelte';
 	import Toast from '$lib/components/Toast.svelte';
 
-	const publicRoutes = ['/login', '/register'];
+	const publicRoutes = ['/', '/login', '/register'];
 
 	let checking = true;
 
 	$: isPublic = publicRoutes.includes($page.url.pathname);
 	$: isChannelRoute = $page.url.pathname.startsWith('/channels');
 	$: isDocumentRoute = $page.url.pathname.startsWith('/documents');
+	$: needsSidebar = $auth.user && (isChannelRoute || isDocumentRoute);
 
 	$: {
 		if (browser) {
@@ -49,15 +50,18 @@
 	<title>Synapse</title>
 </svelte:head>
 
-<div class="min-h-screen bg-gray-950 text-gray-100">
+<div class="min-h-screen bg-espresso-900 text-espresso-200">
 	{#if checking}
 		<div class="flex items-center justify-center h-screen">
-			<div class="flex flex-col items-center gap-3">
-				<div class="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-				<span class="text-sm text-gray-500">Loading...</span>
+			<div class="flex flex-col items-center gap-4">
+				<svg class="w-10 h-10 animate-spin text-amber" viewBox="0 0 24 24" fill="none">
+					<circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" class="opacity-20"/>
+					<path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="opacity-80"/>
+				</svg>
+				<span class="text-xs uppercase tracking-widest text-espresso-500">Loading</span>
 			</div>
 		</div>
-	{:else if $auth.user && (isChannelRoute || isDocumentRoute)}
+	{:else if needsSidebar}
 		<div class="flex h-screen">
 			<ChannelSidebar />
 			<main class="flex-1 flex flex-col min-w-0">

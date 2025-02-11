@@ -38,14 +38,14 @@
 		el.focus();
 	}
 
-	$: sizeClass = level === 1 ? 'text-2xl font-bold' :
-		level === 2 ? 'text-xl font-semibold' : 'text-lg font-medium';
+	$: sizeClass = level === 1 ? 'text-3xl font-bold font-serif' :
+		level === 2 ? 'text-2xl font-bold font-serif' : 'text-xl font-semibold';
 </script>
 
 <div
 	bind:this={el}
 	contenteditable="true"
-	class="{sizeClass} outline-none py-1 px-1 text-white min-h-[1.5em] rounded hover:bg-gray-800/30 focus:bg-gray-800/40 transition-colors"
+	class="{sizeClass} outline-none py-2 px-2 text-espresso-100 min-h-[1.5em] hover:bg-espresso-800/30 focus:bg-espresso-800/40 transition-colors tracking-tight"
 	on:input={handleInput}
 	on:keydown={handleKeydown}
 	on:focus={handleFocus}

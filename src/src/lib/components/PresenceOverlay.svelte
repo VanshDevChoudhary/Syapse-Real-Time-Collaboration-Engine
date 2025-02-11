@@ -15,7 +15,7 @@
 </script>
 
 {#if blockMembers.length > 0}
-	<div class="absolute -left-6 top-0 flex flex-col gap-0.5 z-10">
+	<div class="absolute -left-1 top-0 flex flex-col gap-0.5 z-10">
 		{#each blockMembers as member (member.user_id)}
 			{@const color = getUserColor(member.user_id)}
 			<div class="flex items-center gap-1">
@@ -24,9 +24,9 @@
 					style="background-color: {color}"
 				></div>
 				<span
-					class="text-[10px] font-medium px-1 py-0.5 rounded whitespace-nowrap leading-none"
-					style="background-color: {color}20; color: {color}"
-				>{member.username}</span>
+					class="text-[9px] font-bold px-1.5 py-0.5 whitespace-nowrap leading-none uppercase tracking-tight"
+					style="background-color: {color}; color: white"
+				>{member.username}{#if member.typing} ...{/if}</span>
 			</div>
 		{/each}
 	</div>
@@ -36,7 +36,7 @@
 	{#each selectedBy as member (member.user_id)}
 		{@const color = getUserColor(member.user_id)}
 		<div
-			class="absolute inset-0 rounded pointer-events-none"
+			class="absolute inset-0 pointer-events-none"
 			style="background-color: {color}10; border-left: 2px solid {color}40"
 		></div>
 	{/each}

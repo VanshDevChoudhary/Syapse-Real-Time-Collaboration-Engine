@@ -41,7 +41,7 @@
 <div
 	bind:this={el}
 	contenteditable="true"
-	class="outline-none py-1 px-1 text-gray-200 min-h-[1.5em] rounded hover:bg-gray-800/30 focus:bg-gray-800/40 transition-colors"
+	class="outline-none py-1.5 px-2 text-espresso-300 leading-relaxed min-h-[1.5em] hover:bg-espresso-800/30 focus:bg-espresso-800/40 transition-colors"
 	on:input={handleInput}
 	on:keydown={handleKeydown}
 	on:focus={handleFocus}

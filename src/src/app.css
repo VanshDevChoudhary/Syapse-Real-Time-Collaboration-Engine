@@ -1,3 +1,73 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+	body {
+		font-family: 'Inter', system-ui, sans-serif;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	::selection {
+		background-color: rgba(236, 156, 19, 0.3);
+		color: #F5F5F4;
+	}
+
+	/* kill default focus rings on borderless inputs */
+	input[class*="border-none"]:focus,
+	input[class*="bg-transparent"]:focus {
+		outline: none !important;
+		box-shadow: none !important;
+	}
+
+	/* scrollbar */
+	::-webkit-scrollbar {
+		width: 6px;
+	}
+	::-webkit-scrollbar-track {
+		background: #12100E;
+	}
+	::-webkit-scrollbar-thumb {
+		background: #2E2A27;
+		border-radius: 3px;
+	}
+	::-webkit-scrollbar-thumb:hover {
+		background: #44403C;
+	}
+}
+
+@layer components {
+	.input-field {
+		@apply w-full bg-espresso-900 border border-espresso-700 rounded px-4 py-3.5
+			text-espresso-100 placeholder:text-espresso-600
+			focus:outline-none focus:ring-1 focus:ring-amber focus:border-amber
+			transition-all;
+	}
+
+	.label-text {
+		@apply block text-xs font-semibold uppercase tracking-widest text-espresso-500;
+	}
+
+	.btn-primary {
+		@apply w-full bg-espresso-100 hover:bg-white text-espresso-900 font-bold
+			py-4 px-6 rounded transition-all active:scale-[0.98]
+			flex items-center justify-center gap-2;
+	}
+
+	.btn-amber {
+		@apply w-full bg-amber hover:bg-amber-hover text-espresso-900 font-bold
+			py-4 px-6 rounded transition-all active:scale-[0.98]
+			flex items-center justify-center gap-2 shadow-lg shadow-amber/10;
+	}
+
+	.btn-outline {
+		@apply flex items-center justify-center gap-2 border border-espresso-700
+			bg-transparent py-3 text-xs font-bold uppercase tracking-widest
+			text-espresso-300 hover:bg-espresso-700 transition-colors;
+	}
+
+	.card {
+		@apply bg-espresso-800 border border-espresso-700 shadow-2xl rounded;
+	}
+}
