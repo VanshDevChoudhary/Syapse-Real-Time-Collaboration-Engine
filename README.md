@@ -1,48 +1,109 @@
-# synapse
+<div align="center">
 
-A real-time collaboration engine that implements the hard parts from scratch — custom CRDT presence with vector clocks, offline document merging via operational transforms, and WebRTC P2P fallback. No Yjs, no Automerge, no Firebase. Just the raw algorithms that power tools like Figma and Google Docs, built in Go and SvelteKit.
+# S Y N A P S E
 
-## The Three Hard Problems
+**Real-time collaboration engine built from first principles.**
 
-### 1. Custom Presence CRDT
+Chat · Documents · CRDT Sync · Offline Merge · WebRTC P2P
 
-Wall-clock timestamps can't order concurrent events across distributed nodes — clocks drift, networks delay, and there's no way to tell "concurrent" from "sequential." Synapse uses vector clocks to track causality and a merge function that's provably commutative, associative, and idempotent. Concurrent cursor positions merge deterministically; status flags union; typing indicators OR. No silent overwrites.
+![Go](https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white)
+![SvelteKit](https://img.shields.io/badge/SvelteKit-2.5-FF3E00?style=flat-square&logo=svelte&logoColor=white)
+![ScyllaDB](https://img.shields.io/badge/ScyllaDB-6.0-6CD5A5?style=flat-square)
+![Redis](https://img.shields.io/badge/Redis-7.2-DC382D?style=flat-square&logo=redis&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)
 
-See [`docs/CRDT_DESIGN.md`](docs/CRDT_DESIGN.md) for the full algorithm with worked examples and convergence proofs.
+</div>
 
-### 2. Offline Document Merging
+<br>
 
-Users go offline, make edits, come back. Their operations were made against a stale document version. Synapse uses block-level operational transforms with a 4×4 transform table covering all operation-pair conflicts. The only true conflict (concurrent updates to the same block) surfaces explicitly in the UI — everything else has a deterministic winner.
+<div align="center">
+<img src="Screenshots/landing%20page.png" width="100%" alt="Synapse — Landing Page" />
+</div>
 
-See [`docs/OFFLINE_SYNC.md`](docs/OFFLINE_SYNC.md) for the transform table, composition rules, and a step-by-step merge walkthrough.
+<br>
 
-### 3. WebRTC P2P Fallback
+No Yjs. No Automerge. No Firebase. Synapse implements the distributed systems primitives that power tools like Figma and Google Docs — vector clocks for causal ordering, operational transforms for offline merge, WebRTC data channels for P2P fallback — all from scratch in Go and SvelteKit.
 
-When a room exceeds the P2P threshold, the server signals clients to establish direct peer connections via WebRTC data channels. Presence updates route peer-to-peer, reducing server fan-out. If signaling fails or NAT traversal can't punch through, clients fall back to server relay transparently.
+This isn't a wrapper around existing collaboration libraries. It's the algorithms themselves, built to understand how they actually work.
 
-## Quick Start
+---
+
+## Under the Hood
+
+Three distributed systems problems that most collaboration tools solve by reaching for a library. Synapse solves them from scratch.
+
+### 1. Presence — Custom CRDT with Vector Clocks
+
+Wall-clock timestamps can't order concurrent events across distributed nodes. Clocks drift, networks delay, and there's no way to tell "concurrent" from "sequential." Synapse tracks causality with vector clocks and merges state through a function that's provably **commutative**, **associative**, and **idempotent**. Concurrent cursor positions merge deterministically — no silent overwrites, no conflicting views between clients.
+
+The merge logic is ~30 lines of Go. The correctness guarantees come from the math, not the volume of code.
+
+<div align="center">
+<img src="Screenshots/chat%20interface%20without%20typing%20indicator.png" width="100%" alt="Real-time chat — two clients synced" />
+<br>
+<sup>Two clients in the same channel. Messages, member presence, and typing indicators sync in real time through vector-clock-ordered CRDT merge.</sup>
+</div>
+
+<br>
+
+> **Deep dive:** [`docs/CRDT_DESIGN.md`](docs/CRDT_DESIGN.md) — full algorithm with worked examples, Lamport vs. vector clock comparison, and convergence proofs.
+
+### 2. Documents — Offline-First with Operational Transforms
+
+Users go offline, make edits, reconnect. Their operations were made against a stale document version. Synapse uses block-level operational transforms with a 4x4 transform table covering every operation-pair combination (`insert`, `delete`, `update`, `move`).
+
+Most conflicts resolve automatically with deterministic rules — delete wins over update (you don't want a deleted block reappearing with new text), insert ties break by user ID for stable ordering. The only true conflict — concurrent updates to the same block — surfaces explicitly in the UI with a side-by-side diff. No silent last-write-wins.
+
+<div align="center">
+<img src="Screenshots/engineering%20doc.png" width="100%" alt="Document editor with conflict resolution" />
+<br>
+<sup>Block editor with version tracking. When concurrent edits hit the same block, the UI surfaces both versions (local vs. remote) for manual resolution.</sup>
+</div>
+
+<br>
+
+> **Deep dive:** [`docs/OFFLINE_SYNC.md`](docs/OFFLINE_SYNC.md) — OT transform table, composition rules, why OT over CRDT for document structure, and a step-by-step merge walkthrough.
+
+### 3. Transport — WebRTC P2P with Server Fallback
+
+When enough users are in a room, the server signals clients to establish direct peer connections via WebRTC data channels. Presence updates route peer-to-peer, cutting server fan-out. If NAT traversal fails, clients fall back to server relay transparently — no user action required.
+
+---
+
+## Getting Started
 
 ```bash
-cp .env.example .env
-# set JWT_SECRET to any random string
-
+git clone https://github.com/shivang-goliyan/synapse.git
+cd synapse
+cp .env.example .env       # set JWT_SECRET to any random string
 docker compose up -d
 ```
 
-Wait ~60s for ScyllaDB to initialize, then seed demo data:
+Wait ~60s for ScyllaDB to initialize, then seed some demo data:
 
 ```bash
 docker compose --profile seed run --rm seed
 ```
 
-Open http://localhost:5173 and log in:
+<div align="center">
+<img src="Screenshots/dashboard.png" width="100%" alt="Workspace dashboard" />
+<br>
+<sup>The workspace view after login — channel sidebar, join or create channels, network status indicator.</sup>
+</div>
 
-| User  | Email            | Password    |
-|-------|------------------|-------------|
-| alice | alice@demo.com   | password123 |
-| bob   | bob@demo.com     | password123 |
+<br>
 
-The seed creates two channels, a 6-block document with an unresolved conflict, and 25 messages of conversation history.
+Log in with a demo account and start collaborating:
+
+| User | Email | Password |
+|------|-------|----------|
+| alice | alice@demo.com | password123 |
+| bob | bob@demo.com | password123 |
+
+The seed creates two channels, a multi-block document with an unresolved conflict, and a conversation history — enough to see every feature in action.
+
+---
 
 ## Architecture
 
@@ -61,45 +122,58 @@ The seed creates two channels, a 6-block document with an unresolved conflict, a
 └───────────────────────────────────────────────────────┘
 ```
 
-Three-layer design: HTTP/WebSocket API → domain engines (OT + CRDT) → persistence. Messages use TimeUUID for globally-unique, time-sortable ordering. Documents are block-based with an append-only operation log. Conflicts surface as explicit markers — no silent last-write-wins.
+Three-layer design: **API** (HTTP + WebSocket) → **Domain engines** (OT transforms + CRDT merge) → **Persistence** (ScyllaDB for durable state, Redis for ephemeral presence and pub/sub routing).
+
+Messages use TimeUUID for globally-unique, time-sortable ordering. Documents are block-based with an append-only operation log. Conflicts are explicit markers in the document — they never resolve silently.
+
+---
+
+## Tech Stack
+
+| Layer | Choice | Reasoning |
+|-------|--------|-----------|
+| Backend | Go 1.22 | Goroutines map 1:1 to WebSocket client pumps. Low memory per connection. |
+| Frontend | SvelteKit + TypeScript | Reactive stores for real-time state without virtual DOM overhead. |
+| Message storage | ScyllaDB | Wide-column, time-series partitioned. The correct data model for chat. |
+| Ephemeral state | Redis | Presence TTL, pub/sub for multi-node message routing. |
+| Real-time | gorilla/websocket | Battle-tested, no framework magic. |
+| P2P | Browser WebRTC APIs | STUN-only for demo — no external TURN server. |
+| Styling | Tailwind CSS 3 | Utility-first. Dark theme with amber accents. |
+| Infra | Docker Compose | Full stack in one command. |
+
+---
 
 ## Key Files
 
-| File | What it does |
-|------|-------------|
-| `internal/crdt/presence.go` | CRDT merge function — ~30 lines that guarantee convergence |
+| File | Purpose |
+|------|---------|
+| `internal/crdt/presence.go` | The CRDT merge function — ~30 lines that guarantee convergence |
 | `internal/crdt/clock.go` | Lamport and vector clock implementations |
-| `internal/ot/transform.go` | OT transform functions for all operation-type pairs |
-| `internal/ot/engine.go` | Orchestrator: receive ops, transform against history, detect conflicts |
-| `internal/ws/hub.go` | WebSocket hub with room management and presence routing |
+| `internal/ot/transform.go` | OT transform functions for all 16 operation-pair combinations |
+| `internal/ot/engine.go` | Receives ops, transforms against history, surfaces conflicts |
+| `internal/ws/hub.go` | WebSocket hub — room management, presence routing, client lifecycle |
 | `internal/crdt/presence_test.go` | Fuzz tests: 10,000 random state pairs verify convergence properties |
 | `docs/CRDT_DESIGN.md` | Vector clock algorithm, merge spec, correctness proofs |
 | `docs/OFFLINE_SYNC.md` | OT design, transform table, offline merge walkthrough |
 
-## Tech Stack
-
-| Layer | Choice | Why |
-|-------|--------|-----|
-| Backend | Go 1.22 | Fast, small binaries, goroutines map naturally to per-client WebSocket pumps |
-| Frontend | SvelteKit + TypeScript | Reactive stores for real-time state, no virtual DOM overhead |
-| Messages DB | ScyllaDB | Wide-column store, time-series partitioning — the correct model for chat messages |
-| Ephemeral state | Redis | Presence cache with TTL, pub/sub for multi-node routing |
-| Real-time | gorilla/websocket | Battle-tested Go WebSocket library |
-| P2P | Browser WebRTC APIs | No external TURN for demo, STUN-only via Google's public servers |
-| Styling | Tailwind CSS 3 | Utility-first, no custom CSS framework to maintain |
-| Containers | Docker Compose | Single command to run the full stack |
+---
 
 ## Known Issues / Roadmap
 
-- ScyllaDB migrations run from `docker-entrypoint-initdb.d` — on restart they re-apply (idempotent but noisy logs)
-- No TURN server — WebRTC only works on LAN or networks without symmetric NAT
-- Conflict resolution needs a proper two-column diff view (current UI is functional but basic)
-- Redis pub/sub for multi-node message routing not wired yet (single-node only)
-- [ ] Rich text within blocks (V2)
-- [ ] File sharing (V2)
-- [ ] Full-text search (V2)
-- [ ] Character-level OT within blocks for real-time co-typing (V2)
+**Current limitations:**
+- ScyllaDB migrations run from `docker-entrypoint-initdb.d` — idempotent but noisy on restart
+- No TURN server — WebRTC P2P only works on LAN or networks without symmetric NAT
+- Redis pub/sub for multi-node message routing is designed but not wired (single-node only for now)
+
+**Planned:**
+- [ ] Rich text formatting within blocks
+- [ ] File attachments and media sharing
+- [ ] Full-text message search
+- [ ] Character-level OT for real-time co-typing within blocks
+- [ ] E2E encryption for channels
+
+---
 
 ## License
 
-MIT
+MIT — see [`LICENSE`](LICENSE) for details.
