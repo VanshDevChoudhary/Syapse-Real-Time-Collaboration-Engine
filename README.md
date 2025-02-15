@@ -47,8 +47,6 @@ The merge logic is ~30 lines of Go. The correctness guarantees come from the mat
 
 <br>
 
-> **Deep dive:** [`docs/CRDT_DESIGN.md`](docs/CRDT_DESIGN.md) — full algorithm with worked examples, Lamport vs. vector clock comparison, and convergence proofs.
-
 ### 2. Documents — Offline-First with Operational Transforms
 
 Users go offline, make edits, reconnect. Their operations were made against a stale document version. Synapse uses block-level operational transforms with a 4x4 transform table covering every operation-pair combination (`insert`, `delete`, `update`, `move`).
@@ -62,8 +60,6 @@ Most conflicts resolve automatically with deterministic rules — delete wins ov
 </div>
 
 <br>
-
-> **Deep dive:** [`docs/OFFLINE_SYNC.md`](docs/OFFLINE_SYNC.md) — OT transform table, composition rules, why OT over CRDT for document structure, and a step-by-step merge walkthrough.
 
 ### 3. Transport — WebRTC P2P with Server Fallback
 
@@ -153,8 +149,6 @@ Messages use TimeUUID for globally-unique, time-sortable ordering. Documents are
 | `internal/ot/engine.go` | Receives ops, transforms against history, surfaces conflicts |
 | `internal/ws/hub.go` | WebSocket hub — room management, presence routing, client lifecycle |
 | `internal/crdt/presence_test.go` | Fuzz tests: 10,000 random state pairs verify convergence properties |
-| `docs/CRDT_DESIGN.md` | Vector clock algorithm, merge spec, correctness proofs |
-| `docs/OFFLINE_SYNC.md` | OT design, transform table, offline merge walkthrough |
 
 ---
 

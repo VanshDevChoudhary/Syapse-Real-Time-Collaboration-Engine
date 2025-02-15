@@ -35,6 +35,3 @@ scylla-data/
 # Build artifacts
 dist/
 tmp/
-
-# Project docs (not shipped)
-CLAUDE.md
