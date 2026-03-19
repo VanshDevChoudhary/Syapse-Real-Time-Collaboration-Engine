@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shivang-goliyan/synapse/internal/auth"
-	"github.com/shivang-goliyan/synapse/internal/store"
-	"github.com/shivang-goliyan/synapse/pkg/types"
+	"github.com/VanshDevChoudhary/synapse/internal/auth"
+	"github.com/VanshDevChoudhary/synapse/internal/store"
+	"github.com/VanshDevChoudhary/synapse/pkg/types"
 )
 
 // AuthHandler serves authentication endpoints.

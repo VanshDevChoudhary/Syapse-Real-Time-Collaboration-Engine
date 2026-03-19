@@ -3,7 +3,7 @@ package ot
 import (
 	"fmt"
 
-	"github.com/shivang-goliyan/synapse/internal/crdt"
+	"github.com/VanshDevChoudhary/synapse/internal/crdt"
 )
 
 type OpType string

@@ -3,7 +3,7 @@ package ws
 import (
 	"encoding/json"
 
-	"github.com/shivang-goliyan/synapse/pkg/types"
+	"github.com/VanshDevChoudhary/synapse/pkg/types"
 )
 
 const (

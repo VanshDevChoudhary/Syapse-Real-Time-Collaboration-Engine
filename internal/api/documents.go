@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/shivang-goliyan/synapse/internal/store"
-	"github.com/shivang-goliyan/synapse/pkg/types"
+	"github.com/VanshDevChoudhary/synapse/internal/store"
+	"github.com/VanshDevChoudhary/synapse/pkg/types"
 )
 
 // DocumentHandler serves document REST endpoints.

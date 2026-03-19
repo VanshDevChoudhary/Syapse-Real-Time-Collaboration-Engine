@@ -5,8 +5,8 @@ import (
 	"net/http"
 
 	"github.com/gorilla/websocket"
-	"github.com/shivang-goliyan/synapse/internal/auth"
-	ws "github.com/shivang-goliyan/synapse/internal/ws"
+	"github.com/VanshDevChoudhary/synapse/internal/auth"
+	ws "github.com/VanshDevChoudhary/synapse/internal/ws"
 )
 
 var upgrader = websocket.Upgrader{

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/shivang-goliyan/synapse/pkg/types"
+	"github.com/VanshDevChoudhary/synapse/pkg/types"
 )
 
 // RedisStore wraps a Redis client for presence and pub/sub operations.

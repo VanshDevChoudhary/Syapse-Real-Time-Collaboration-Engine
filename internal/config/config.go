@@ -8,16 +8,17 @@ import (
 
 // Config holds all environment-driven configuration.
 type Config struct {
-	Port          string
-	ScyllaHosts   string
+	Port           string
+	ScyllaHosts    string
 	ScyllaKeyspace string
-	RedisURL      string
-	JWTSecret     string
-	JWTAccessTTL  time.Duration
-	JWTRefreshTTL time.Duration
-	P2PThreshold  int
-	LogLevel      string
-	LogFormat     string
+	RedisURL       string
+	JWTSecret      string
+	JWTAccessTTL   time.Duration
+	JWTRefreshTTL  time.Duration
+	P2PThreshold   int
+	LogLevel       string
+	LogFormat      string
+	CORSOrigin     string
 }
 
 // Load reads configuration from environment variables with sensible defaults.
@@ -33,6 +34,7 @@ func Load() *Config {
 		P2PThreshold:   parseInt(envOr("P2P_THRESHOLD", "50"), 50),
 		LogLevel:       envOr("LOG_LEVEL", "info"),
 		LogFormat:      envOr("LOG_FORMAT", "text"),
+		CORSOrigin:     envOr("CORS_ORIGIN", "http://localhost:5173"),
 	}
 }
 

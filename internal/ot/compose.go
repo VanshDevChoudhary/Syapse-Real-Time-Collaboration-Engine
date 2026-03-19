@@ -1,6 +1,6 @@
 package ot
 
-import "github.com/shivang-goliyan/synapse/internal/crdt"
+import "github.com/VanshDevChoudhary/synapse/internal/crdt"
 
 // Compose merges two sequential operations by the same user into one
 // where possible. Returns the composed operation and true if composition

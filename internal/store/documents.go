@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/gocql/gocql"
-	"github.com/shivang-goliyan/synapse/internal/crdt"
-	"github.com/shivang-goliyan/synapse/internal/ot"
-	"github.com/shivang-goliyan/synapse/pkg/types"
+	"github.com/VanshDevChoudhary/synapse/internal/crdt"
+	"github.com/VanshDevChoudhary/synapse/internal/ot"
+	"github.com/VanshDevChoudhary/synapse/pkg/types"
 )
 
 var (

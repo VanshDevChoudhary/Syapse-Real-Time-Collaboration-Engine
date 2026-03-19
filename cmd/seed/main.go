@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/gocql/gocql"
-	"github.com/shivang-goliyan/synapse/internal/auth"
-	"github.com/shivang-goliyan/synapse/internal/config"
-	"github.com/shivang-goliyan/synapse/internal/crdt"
-	"github.com/shivang-goliyan/synapse/internal/ot"
-	"github.com/shivang-goliyan/synapse/internal/store"
+	"github.com/VanshDevChoudhary/synapse/internal/auth"
+	"github.com/VanshDevChoudhary/synapse/internal/config"
+	"github.com/VanshDevChoudhary/synapse/internal/crdt"
+	"github.com/VanshDevChoudhary/synapse/internal/ot"
+	"github.com/VanshDevChoudhary/synapse/internal/store"
 )
 
 type seedCtx struct {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shivang-goliyan/synapse/internal/auth"
+	"github.com/VanshDevChoudhary/synapse/internal/auth"
 )
 
 type contextKey string

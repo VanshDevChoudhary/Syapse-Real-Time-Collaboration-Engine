@@ -70,8 +70,8 @@ When enough users are in a room, the server signals clients to establish direct 
 ## Getting Started
 
 ```bash
-git clone https://github.com/shivang-goliyan/synapse.git
-cd synapse
+git clone https://github.com/VanshDevChoudhary/Syapse-Real-Time-Collaboration-Engine.git
+cd Syapse-Real-Time-Collaboration-Engine
 cp .env.example .env       # set JWT_SECRET to any random string
 docker compose up -d
 ```

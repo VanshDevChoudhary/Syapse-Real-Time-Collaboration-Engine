@@ -1,4 +1,4 @@
-module github.com/shivang-goliyan/synapse
+module github.com/VanshDevChoudhary/synapse
 
 go 1.22
 

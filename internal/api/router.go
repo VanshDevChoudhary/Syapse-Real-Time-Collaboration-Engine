@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/shivang-goliyan/synapse/internal/auth"
-	"github.com/shivang-goliyan/synapse/internal/store"
-	"github.com/shivang-goliyan/synapse/internal/ws"
+	"github.com/VanshDevChoudhary/synapse/internal/auth"
+	"github.com/VanshDevChoudhary/synapse/internal/store"
+	"github.com/VanshDevChoudhary/synapse/internal/ws"
 )
 
 // NewRouter builds the HTTP handler with all routes and global middleware.

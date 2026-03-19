@@ -6,7 +6,7 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/shivang-goliyan/synapse/internal/crdt"
+	"github.com/VanshDevChoudhary/synapse/internal/crdt"
 )
 
 func mkInsert(id, blockID, afterID, userID string) Operation {

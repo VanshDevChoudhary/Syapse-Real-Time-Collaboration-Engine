@@ -9,12 +9,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shivang-goliyan/synapse/internal/api"
-	"github.com/shivang-goliyan/synapse/internal/auth"
-	"github.com/shivang-goliyan/synapse/internal/config"
-	"github.com/shivang-goliyan/synapse/internal/ot"
-	"github.com/shivang-goliyan/synapse/internal/store"
-	"github.com/shivang-goliyan/synapse/internal/ws"
+	"github.com/VanshDevChoudhary/synapse/internal/api"
+	"github.com/VanshDevChoudhary/synapse/internal/auth"
+	"github.com/VanshDevChoudhary/synapse/internal/config"
+	"github.com/VanshDevChoudhary/synapse/internal/ot"
+	"github.com/VanshDevChoudhary/synapse/internal/store"
+	"github.com/VanshDevChoudhary/synapse/internal/ws"
 )
 
 func main() {
@@ -62,7 +62,7 @@ func main() {
 	go hub.Run()
 	go hub.RunPresenceCleanup(10*time.Second, 30*time.Second)
 
-	handler := api.NewRouter(users, tokens, channels, messages, docs, hub, tokenCfg, "http://localhost:5173")
+	handler := api.NewRouter(users, tokens, channels, messages, docs, hub, tokenCfg, cfg.CORSOrigin)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
